@@ -25,8 +25,28 @@
   for (const k in ALT) lookup[norm(k)] = ALT[k];
   for (const k in EN) lookup[k] = EN[k];
   N.natCode = s => lookup[norm(s)] || null;
-  const POSMAP = { por: 'POR', gk: 'POR', portero: 'POR', dfc: 'DFC', cb: 'DFC', ct: 'DFC', central: 'DFC', ld: 'LD', rb: 'LD', rwb: 'LD', li: 'LI', lb: 'LI', lwb: 'LI', mcd: 'MCD', cdm: 'MCD', dm: 'MCD', pivote: 'MCD', mc: 'MC', cm: 'MC', mco: 'MCO', cam: 'MCO', am: 'MCO', mp: 'MCO', ed: 'ED', rw: 'ED', rm: 'ED', md: 'ED', ei: 'EI', lw: 'EI', lm: 'EI', mi: 'EI', dc: 'DC', st: 'DC', cf: 'DC', del: 'DC', delantero: 'DC' };
-  const posCode = s => POSMAP[norm(String(s).split(/[,/ ]/)[0])] || null;
+  const POSMAP = { goalkeeper: 'POR', defender: 'DFC', centreback: 'DFC', midfield: 'MC', midfielder: 'MC', attack: 'DC', forward: 'DC', centreforward: 'DC', striker: 'DC', por: 'POR', gk: 'POR', portero: 'POR', dfc: 'DFC', cb: 'DFC', ct: 'DFC', central: 'DFC', ld: 'LD', rb: 'LD', rwb: 'LD', li: 'LI', lb: 'LI', lwb: 'LI', mcd: 'MCD', cdm: 'MCD', dm: 'MCD', pivote: 'MCD', mc: 'MC', cm: 'MC', mco: 'MCO', cam: 'MCO', am: 'MCO', mp: 'MCO', ed: 'ED', rw: 'ED', rm: 'ED', md: 'ED', ei: 'EI', lw: 'EI', lm: 'EI', mi: 'EI', dc: 'DC', st: 'DC', cf: 'DC', del: 'DC', delantero: 'DC' };
+  Object.assign(POSMAP, { leftwinger: 'EI', rightwinger: 'ED', attackingmidfield: 'MCO', centralmidfield: 'MC', defensivemidfield: 'MCD', leftback: 'LI', rightback: 'LD', secondstriker: 'DC', leftmidfield: 'EI', rightmidfield: 'ED', centreback: 'DFC', centerback: 'DFC', centerforward: 'DC' });
+  const posCode = s => { const t = String(s).split(/[,/]/)[0]; return POSMAP[norm(t)] || POSMAP[norm(t.split(' ')[0])] || null; };
+  // nombre de liga → [país, división]. Incluye los nombres de las bases de datos públicas más habituales (EA FC / FIFA, Transfermarkt)
+  const LEAGUE = {};
+  const addL = (names, c, d) => names.split('|').forEach(n => { LEAGUE[norm(n)] = [c, d]; });
+  for (const u of N.UEFA) { addL(u.n1, u.c, 1); addL(u.n2, u.c, 2); }
+  [['ENG', 'Premier League|English Premier League|EPL|Championship|EFL Championship|Sky Bet Championship'], ['ESP', 'La Liga|LaLiga|LaLiga EA Sports|LaLiga Santander|Primera Division|LaLiga 2|LaLiga Hypermotion|LaLiga SmartBank|Segunda Division'],
+    ['ITA', 'Serie A TIM|Serie A Enilive|Italian Serie A|Serie B|Serie BKT'], ['GER', 'Bundesliga|1. Bundesliga|German Bundesliga|2. Bundesliga'], ['FRA', 'Ligue 1|Ligue 1 McDonald\'s|Ligue 1 Uber Eats|Ligue 2|Ligue 2 BKT'],
+    ['NED', 'Eredivisie|VriendenLoterij Eredivisie|Eerste Divisie|Keuken Kampioen Divisie'], ['POR', 'Liga Portugal|Liga Portugal Betclic|Liga NOS|Primeira Liga|Liga Portugal 2|Liga Portugal SABSEG'],
+    ['BEL', '1A Pro League|Jupiler Pro League|Belgian Pro League|Challenger Pro League'], ['TUR', 'Süper Lig|Trendyol Süper Lig|Turkish Super Lig|1. Lig|Trendyol 1. Lig'], ['SCO', 'Scottish Premiership|cinch Premiership|William Hill Premiership|Scottish Championship'],
+    ['AUT', 'Austrian Bundesliga|Admiral Bundesliga|Österreichische Bundesliga|2. Liga Austria'], ['SUI', 'Swiss Super League|Credit Suisse Super League|Brack.ch Super League|Challenge League'], ['DEN', '3F Superliga|Danish Superliga|NordicBet Liga'],
+    ['NOR', 'Eliteserien|OBOS-ligaen'], ['SWE', 'Allsvenskan|Superettan'], ['POL', 'Ekstraklasa|PKO BP Ekstraklasa|Fortuna 1 Liga|Betclic 1 Liga'], ['GRE', 'Super League Greece|Stoiximan Super League|Greek Super League'],
+    ['CZE', 'Chance Liga|Fortuna Liga|Czech First League'], ['CRO', 'SuperSport HNL|Hrvatska nogometna liga'], ['SRB', 'Mozzart Bet Superliga|Serbian SuperLiga'], ['UKR', 'Ukrainian Premier League|VBET League'], ['ROU', 'SuperLiga|Romanian Liga I|Liga 1 Romania'],
+    ['HUN', 'OTP Bank Liga|NB I.'], ['RUS', 'Russian Premier League|Mir Russian Premier League'], ['IRL', 'League of Ireland Premier Division|SSE Airtricity League'], ['CYP', 'Cyprus League|Cypriot First Division'], ['ISR', 'Ligat ha\'Al|Israeli Premier League']]
+    .concat([])
+    .forEach(([c, s]) => s.split('|').forEach(n => { const d = /championship|liga ?2|ligue 2|serie b|2\. |hypermotion|smartbank|segunda|eerste|keuken|challenger|challenge|1\. lig|superettan|obos|nordicbet|1 liga|sabseg/i.test(n) ? 2 : 1; addL(n, c, d); }));
+  // códigos de competición de Transfermarkt
+  Object.entries({ GB1: 'ENG1', GB2: 'ENG2', ES1: 'ESP1', ES2: 'ESP2', IT1: 'ITA1', IT2: 'ITA2', L1: 'GER1', L2: 'GER2', FR1: 'FRA1', FR2: 'FRA2', NL1: 'NED1', NL2: 'NED2', PO1: 'POR1', PO2: 'POR2', BE1: 'BEL1', BE2: 'BEL2', TR1: 'TUR1', TR2: 'TUR2', SC1: 'SCO1', SC2: 'SCO2', A1: 'AUT1', A2: 'AUT2', C1: 'SUI1', C2: 'SUI2', DK1: 'DEN1', NO1: 'NOR1', SE1: 'SWE1', PL1: 'POL1', GR1: 'GRE1', TS1: 'CZE1', KR1: 'CRO1', SER1: 'SRB1', UKR1: 'UKR1', RO1: 'ROU1', RU1: 'RUS1', UNG1: 'HUN1', ISR1: 'ISR1', ZYP1: 'CYP1', BU1: 'BUL1', SLO1: 'SVN1', SK1: 'SVK1' })
+    .forEach(([k, v]) => { LEAGUE[norm(k)] = [v.slice(0, 3), +v[3]]; });
+  // «Serie A», «Super League» o «Bundesliga» a secas son ambiguos: se resuelven con el país si la base lo trae
+  const leagueOf = (name, country) => { const k = norm(name); if (!k) return null; const c = N.natCode(country || ''); if (c && N.CTRY_BY[c]) { const hit = LEAGUE[k]; return [c, hit && hit[0] === c ? hit[1] : 0]; } if (k === 'seriea') return ['ITA', 1]; if (k === 'superleague') return null; return LEAGUE[k] || null; };
 
   // CSV con ; , o tabulador; admite comillas
   N.parseTable = txt => {
@@ -56,17 +76,24 @@
     const recs = [];
     rows.forEach((o0, i) => {
       const o = {}; for (const k in o0) o[norm(k)] = o0[k];
-      let first = F(o, 'nombre', 'name', 'firstname', 'first'), last = F(o, 'apellido', 'apellidos', 'surname', 'lastname', 'last');
+      let first = F(o, 'nombre', 'firstname', 'first', 'longname', 'fullname', 'name', 'player', 'playername', 'jugador', 'shortname'), last = F(o, 'apellido', 'apellidos', 'surname', 'lastname', 'last');
       if (first && !last) { const parts = String(first).trim().split(/\s+/); if (parts.length > 1) { last = parts.slice(1).join(' '); first = parts[0]; } else { last = first; first = ''; } }
-      const nat = N.natCode(F(o, 'nacionalidad', 'nationality', 'nation', 'nat', 'pais_nac'));
-      const pos = posCode(F(o, 'posicion', 'position', 'pos') || '');
-      const ovr = +F(o, 'media', 'overall', 'ovr', 'rating', 'ca');
-      const age = +F(o, 'edad', 'age');
+      const nat = N.natCode(F(o, 'nacionalidad', 'nationality', 'nationalityname', 'nation', 'nat', 'paisnac', 'citizenship', 'countryofcitizenship'));
+      const pos = posCode(F(o, 'posicion', 'subposition', 'position', 'playerpositions', 'positions', 'bestposition', 'pos') || '');
+      let ovr = +F(o, 'media', 'overall', 'ovr', 'rating', 'ca', 'overallrating');
+      let age = +F(o, 'edad', 'age');
+      // sin media pero con valor de mercado (Transfermarkt): se estima la media a partir del valor y la edad
+      const val = +F(o, 'valor', 'marketvalue', 'marketvalueineur', 'value', 'valueeur');
+      if (!(ovr >= 1) && val > 0) ovr = 0;
+      if (!age) { const dob = F(o, 'fechanacimiento', 'dob', 'dateofbirth', 'birthdate'); const yb = dob && +String(dob).match(/(19|20)\d\d/)?.[0]; if (yb) age = N.BASE_SEASON - yb; }
+      if (ovr === 0 && val > 0 && age) { const k = val / 1000; const af = age <= 21 ? 2.2 : age <= 24 ? 1.5 : age <= 28 ? 1 : age <= 31 ? 0.7 : 0.45; ovr = Math.round(clamp(60 + 5.4 * Math.log(k / af / 450), 40, 93)); }
       if (!last || !nat || !pos || !(ovr >= 1 && ovr <= 99) || !(age >= 15 && age <= 45)) { bad.push(i + 2); return; }
       const pot = +F(o, 'potencial', 'potential', 'pot', 'pa') || ovr;
-      const club = F(o, 'club', 'team', 'equipo');
-      const ctry = N.natCode(F(o, 'pais', 'country', 'liga', 'league', 'paisliga') || '');
-      const div = +F(o, 'division', 'div', 'tier') || 0;
+      const club = F(o, 'club', 'clubname', 'team', 'equipo', 'currentclub', 'currentclubname');
+      let ctry = N.natCode(F(o, 'pais', 'paisliga', 'currentclubdomesticcompetitionid', 'leaguecountry', 'leaguenation', 'leaguenationality', 'clubcountry', 'clubnation') || '');
+      let div = +F(o, 'division', 'div', 'tier', 'leaguelevel') || 0;
+      if (!ctry) { const lg = leagueOf(F(o, 'liga', 'league', 'leaguename', 'competition', 'competitionname', 'currentclubdomesticcompetitionid', 'competitionid') || '', null); if (lg) { ctry = lg[0]; div = div || lg[1]; } }
+      else if (!div) { const lg = leagueOf(F(o, 'liga', 'league', 'leaguename') || '', ctry); if (lg && lg[1]) div = lg[1]; }
       recs.push({ first: String(first || '').trim(), last: String(last).trim(), nat, pos, ovr: Math.round(ovr), pot: Math.max(Math.round(ovr), Math.round(pot)), age: Math.round(age), club: club ? String(club).trim() : null, ctry, div });
     });
     if (!recs.length) return { ok: false, msg: 'Ninguna fila es válida. Revisa las columnas: ' + N.IMPORT_COLS.join(', ') + '.' };

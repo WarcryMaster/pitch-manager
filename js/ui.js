@@ -246,10 +246,15 @@
       <h3 style="margin:0 0 8px">Jugadores</h3>
       <div class="mode">
         <button class="${ui.newMode === 'fict' ? 'on' : ''}" data-a="newmode" data-m="fict"><b>Jugadores inventados</b><span class="small mute">Futbolistas generados. Cada partida es un mundo distinto.</span></button>
-        <button class="${ui.newMode === 'real' ? 'on' : ''}" data-a="newmode" data-m="real"><b>Jugadores reales</b><span class="small mute">Importa tu propia base de datos (CSV o JSON) con jugadores, clubes y medias.</span></button>
+        <button class="${ui.newMode === 'real' ? 'on' : ''}" data-a="newmode" data-m="real"><b>Jugadores reales</b><span class="small mute">Necesita un archivo con los jugadores: el juego no los trae incluidos.</span></button>
       </div>
       ${ui.newMode === 'real' ? `<div class="card" style="margin-bottom:16px"><h3>Base de datos de jugadores reales</h3>
-        <p class="small">El juego no incluye datos reales: carga un archivo con una fila por jugador y estas columnas (separadas por punto y coma, coma o tabulador): <code>${N.IMPORT_COLS.join(';')}</code>. La nacionalidad y el país de la liga van como código FIFA (ESP, ENG, ARG…) o nombre. Posiciones: POR, DFC, LD, LI, MCD, MC, MCO, ED, EI, DC (también GK, CB, ST…). Los clubes de cada país sustituyen a los inventados por orden de nivel; lo que falte se completa con jugadores generados. Los jugadores sin club europeo juegan en ligas no simuladas y siguen disponibles para su selección.</p>
+        ${ui.realTxt ? '' : `<p class="warn"><b>Todavía no has cargado ningún archivo.</b> Sin él la partida no puede tener jugadores reales: carga uno para poder empezar en este modo, o elige «Jugadores inventados».</p>`}
+        <p class="small">El juego no incluye datos de futbolistas reales. Carga un archivo CSV o JSON con una fila por jugador. Se reconocen directamente:</p>
+        <ul class="small"><li>Las bases de datos de EA Sports FC / FIFA que circulan en CSV (columnas <code>long_name</code>, <code>player_positions</code>, <code>overall</code>, <code>potential</code>, <code>age</code>, <code>club_name</code>, <code>league_name</code>, <code>nationality_name</code>).</li>
+        <li>Las exportaciones de Transfermarkt (<code>players.csv</code>): sin media, se calcula a partir del valor de mercado y la edad.</li>
+        <li>La plantilla propia del juego: <code>${N.IMPORT_COLS.join(';')}</code>.</li></ul>
+        <p class="small">La nacionalidad y el país de la liga pueden ir como código FIFA (ESP, ENG, ARG…) o como nombre. Las posiciones pueden ser POR, DFC, LD, LI, MCD, MC, MCO, ED, EI o DC (también GK, CB, ST, Centre-Back…). Los clubes de cada país sustituyen a los inventados por orden de nivel; lo que falte se completa con jugadores generados. Los jugadores sin club europeo juegan en ligas no simuladas y siguen disponibles para su selección.</p>
         <div class="row"><label class="btn" style="cursor:pointer">Cargar archivo…<input type="file" accept=".csv,.txt,.tsv,.json" data-a="impreal" hidden></label><button class="btn" data-a="tpl">Descargar plantilla CSV</button>${ui.realMsg ? `<span class="${ui.realOk ? 'ok' : 'l'}">${esc(ui.realMsg)}</span>` : ''}</div></div>` : ''}
       <div class="grid2"><div class="card"><h3>Elige tu club</h3>
         <div class="row" style="margin-bottom:10px">${sel('newc', ui.newC, ctryList.map(c => [c.c, c.n + ' (' + c.rank + 'º UEFA)']), 'aria-label="País"')}
@@ -258,8 +263,8 @@
         <div class="card"><h3>Empezar</h3>
           <p class="row"><label for="newnat">Seleccionador (opcional)</label>${sel('newnat', ui.newNat, [['', '— Solo club —']].concat(N.NATIONS.slice().sort((a, b) => a.n.localeCompare(b.n, 'es')).map(n => [n.c, n.n])), 'id="newnat"')}</p>
           <p class="row"><label for="newname">Nombre de la partida</label><input id="newname" type="text" maxlength="60" data-a="newname" value="${esc(ui.newName || '')}" placeholder="Se pone solo si lo dejas vacío" style="width:min(300px,70vw)"></p>
-          <p class="small mute">${t ? 'Dirigirás a <b>' + esc(t.n) + '</b> (' + esc(C.n) + ').' : 'Elige un club de la lista.'}${ui.newNat ? ' Además serás seleccionador de ' + esc(N.natName(ui.newNat)) + '.' : ''} La temporada ${SL(L.season)} arranca el 1 de julio con el mercado de verano abierto.${ui.newMode === 'real' && L.mode !== 'real' ? ' <b>Aún no has importado ningún archivo: se jugará con jugadores inventados.</b>' : ''}</p>
-          <div class="row"><button class="btn or" data-a="newgame" ${t ? '' : 'disabled'}>${t ? 'Empezar con ' + esc(t.n) : 'Elige un club'}</button>${!ui.realTxt ? '<button class="btn" data-a="reroll">Generar otro mundo</button>' : ''}</div></div></div>`;
+          <p class="small mute">${t ? 'Dirigirás a <b>' + esc(t.n) + '</b> (' + esc(C.n) + ').' : 'Elige un club de la lista.'}${ui.newNat ? ' Además serás seleccionador de ' + esc(N.natName(ui.newNat)) + '.' : ''} La temporada ${SL(L.season)} arranca el 1 de julio con el mercado de verano abierto.${ui.newMode === 'real' && !ui.realTxt ? ' <b>Para jugar con futbolistas reales tienes que cargar antes el archivo de jugadores.</b>' : ''}</p>
+          <div class="row">${ui.newMode === 'real' && !ui.realTxt ? '<button class="btn or" disabled>Carga antes el archivo de jugadores</button>' : `<button class="btn or" data-a="newgame" ${t ? '' : 'disabled'}>${t ? 'Empezar con ' + esc(t.n) : 'Elige un club'}</button>`}${!ui.realTxt ? '<button class="btn" data-a="reroll">Generar otro mundo</button>' : ''}</div></div></div>`;
     }
     return `<div class="hero"><div><h1>Pitch Manager</h1><p style="max-width:68ch;margin:0">Dirige un club de cualquiera de las 55 federaciones europeas (dos divisiones por país, copa nacional y Liga de Campeones, Liga Europa, Liga Conferencia y Supercopa) y, si quieres, una de las 211 selecciones del mundo: Mundial, Eurocopa, Copa América, Copa África, Copa de Asia, Copa Oro, Copa de Oceanía, Liga de Naciones y sus clasificaciones. Los partidos se narran en texto, minuto a minuto.</p></div></div>
     <div class="start">
@@ -842,6 +847,7 @@
     tpl: () => download(N.IMPORT_TEMPLATE, 'plantilla-jugadores', 'text/csv', '.csv'),
     newgame: async () => {
       const L = ui.preview; if (!L || ui.newTeam == null) return;
+      if (ui.newMode === 'real' && !ui.realTxt) return toast('Carga antes el archivo de jugadores reales.');
       const nb = $('#newname'); if (nb) ui.newName = nb.value;
       busy('Preparando la temporada…'); await frame();
       L.user.club = ui.newTeam;

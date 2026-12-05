@@ -234,6 +234,7 @@ tr.cut td{border-bottom:2px solid var(--line2)}
 .busy[hidden]{display:none}
 .errs{color:var(--loss);margin:6px 0;padding-left:18px}
 .ok{color:var(--win);font-weight:600}
+.warn{margin:0 0 12px;padding:10px 12px;border-radius:8px;border:1px solid color-mix(in srgb,var(--loss) 55%,transparent);background:color-mix(in srgb,var(--loss) 14%,transparent)}
 .phead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-right:44px;align-items:flex-start}
 .pnum{text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 14px;min-width:84px}
 .pnum .mute{font:700 12px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.08em}

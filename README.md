@@ -36,7 +36,11 @@ La lista de clubes reales se puede descargar desde la pantalla de inicio, editar
 
 ## Jugadores reales
 
-Por defecto todos los jugadores son inventados. Para usar jugadores reales, elige «Jugadores reales» al crear la partida y carga tu propio archivo CSV o JSON. El juego no trae datos reales. Columnas (separadas por `;`, `,` o tabulador):
+Por defecto todos los jugadores son inventados. El juego no trae datos de futbolistas reales: para usarlos, elige «Jugadores reales» al crear la partida y carga un archivo CSV o JSON (no se puede empezar en ese modo sin él). Se reconocen directamente:
+
+- Las bases de datos de EA Sports FC / FIFA en CSV (`long_name`, `player_positions`, `overall`, `potential`, `age`, `club_name`, `league_name`, `nationality_name`).
+- Las exportaciones de Transfermarkt (`players.csv`). Como no traen media, se estima a partir del valor de mercado y la edad.
+- La plantilla propia del juego, con estas columnas (separadas por `;`, `,` o tabulador):
 
 ```
 nombre;apellido;nacionalidad;edad;posicion;media;potencial;club;pais;division
