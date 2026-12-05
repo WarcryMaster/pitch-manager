@@ -1,0 +1,53 @@
+# Pitch Manager
+
+Juego de gestión de fútbol en el navegador. Los partidos se narran en texto, minuto a minuto, sin gráficos. Es JavaScript sin dependencias ni compilación.
+
+## Cómo jugar
+
+Sirve la carpeta con cualquier servidor estático y abre `index.html`:
+
+```
+python -m http.server 5179 --bind 127.0.0.1
+```
+
+Luego entra en http://127.0.0.1:5179. Las partidas se guardan solas en el navegador (IndexedDB) y se pueden descargar o importar como `.json`.
+
+## Qué incluye
+
+- **Clubes:** 55 federaciones UEFA con dos divisiones cada una (1.476 clubes de nombre inventado), copa nacional, ascensos y descensos.
+- **Europa:** Liga de Campeones, Liga Europa y Liga Conferencia con rondas previas, fase de liga de 36 equipos, play-off y eliminatorias. También la Supercopa de Europa. Las plazas dependen del ranking UEFA, que se recalcula cada temporada.
+- **Selecciones:** las 211 del mundo, en un ciclo de cuatro años:
+  - Mundial de 48 con las clasificaciones de las seis confederaciones y las repescas.
+  - Eurocopa, Copa América, Copa África, Copa de Asia, Copa Oro y Copa de Oceanía, con sus fases de clasificación.
+  - Liga de Naciones y amistosos.
+  - Ranking FIFA calculado con un sistema Elo.
+- **Gestión:** alineación y tácticas (también durante el partido), cambios, fichajes y negociación de contratos, ofertas de la IA, finanzas, objetivos de la junta y destitución, cantera, progresión y retirada de jugadores, palmarés y premios.
+
+## Jugadores reales
+
+Por defecto todos los jugadores son inventados. Para usar jugadores reales, elige «Jugadores reales» al crear la partida y carga tu propio archivo CSV o JSON. El juego no trae datos reales. Columnas (separadas por `;`, `,` o tabulador):
+
+```
+nombre;apellido;nacionalidad;edad;posicion;media;potencial;club;pais;division
+```
+
+- `nacionalidad` y `pais`: código FIFA (ESP, ENG, ARG…) o el nombre del país.
+- `posicion`: POR, DFC, LD, LI, MCD, MC, MCO, ED, EI o DC (también se aceptan GK, CB, ST…).
+- `media` y `potencial`: valores de 1 a 99.
+- `division`: 1 o 2.
+
+Los clubes importados sustituyen a los inventados de su país, por orden de nivel, y las plantillas incompletas se rellenan con jugadores generados. Los jugadores sin club europeo juegan en ligas no simuladas y siguen disponibles para su selección. En la pantalla de inicio hay un botón para descargar la plantilla CSV.
+
+## Estructura
+
+| Archivo | Contenido |
+|---|---|
+| `js/names.js` | Nombres por región |
+| `js/data.js` | Países, selecciones, atributos, formaciones y tácticas |
+| `js/core.js` | Generación del mundo, jugadores, alineaciones y fuerza de los equipos |
+| `js/comps.js` | Calendario, ligas, copas, UEFA y torneos de selecciones |
+| `js/engine.js` | Motor de partido narrado y simulación rápida |
+| `js/season.js` | Avance diario, finanzas, mercado, junta y final de temporada |
+| `js/import.js` | Importación de jugadores reales |
+| `js/store.js` | Guardado (IndexedDB con localStorage como respaldo) |
+| `js/ui.js` | Interfaz |
