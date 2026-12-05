@@ -70,7 +70,7 @@
   // Devuelve {ok, msg, stats}. Debe llamarse antes de N.buildSeason.
   N.importReal = (st, txt) => {
     let rows;
-    try { rows = N.parseTable(txt); } catch (e) { return { ok: false, msg: 'No se ha podido leer el archivo: ' + e.message }; }
+    try { rows = Array.isArray(txt) ? txt : N.parseTable(txt); } catch (e) { return { ok: false, msg: 'No se ha podido leer el archivo: ' + e.message }; }
     if (!rows.length) return { ok: false, msg: 'El archivo no tiene filas.' };
     const bad = [];
     const recs = [];
@@ -216,4 +216,21 @@
   };
   // la base incluida, como CSV editable
   N.realClubsCSV = () => ['pais;division;nombre;abreviatura'].concat(Object.entries(N.REAL_CLUBS).flatMap(([c, l]) => l.flatMap((s, i) => parseList(s).map(x => [c, i + 1, x.n, x.a || ''].join(';'))))).join('\n');
+  // ---------- base de jugadores reales incluida (js/real/*.js) ----------
+  // PM.REAL_PLAYERS = { país: { club: 'Nombre/POS/NAC/año/media;…' } }. Países fuera de la UEFA = ligas no simuladas.
+  N.builtinRows = () => {
+    const rows = [];
+    for (const [c, clubs] of Object.entries(N.REAL_PLAYERS || {})) for (const [club, list] of Object.entries(clubs)) {
+      for (const it of list.split(';')) {
+        const x = it.trim(); if (!x) continue;
+        const [name, pos, nat, yb, ovr] = x.split('/').map(s => s.trim());
+        const age = N.BASE_SEASON - +yb, o = +ovr;
+        const pot = Math.min(95, age <= 20 ? o + (23 - age) * 2.5 : age <= 23 ? o + (24 - age) * 1.5 : o);
+        const sp = name.split(' ');
+        rows.push({ nombre: sp.length > 1 ? sp[0] : '', apellido: sp.length > 1 ? sp.slice(1).join(' ') : name, nacionalidad: nat, edad: age, posicion: pos, media: o, potencial: Math.round(pot), club, pais: c, division: N.CTRY_BY[c] ? 1 : '' });
+      }
+    }
+    return rows;
+  };
+  N.builtinCount = () => { let n = 0; for (const clubs of Object.values(N.REAL_PLAYERS || {})) for (const l of Object.values(clubs)) n += l.split(';').filter(x => x.trim()).length; return n; };
 })(typeof window !== 'undefined' ? window : globalThis);

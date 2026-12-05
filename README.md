@@ -36,7 +36,15 @@ La lista de clubes reales se puede descargar desde la pantalla de inicio, editar
 
 ## Jugadores reales
 
-Por defecto todos los jugadores son inventados. El juego no trae datos de futbolistas reales: para usarlos, elige «Jugadores reales» al crear la partida y carga un archivo CSV o JSON (no se puede empezar en ese modo sin él). Se reconocen directamente:
+Al crear la partida se elige entre jugadores inventados y reales. Con «Jugadores reales» se usa la base incluida, de unos 2.400 futbolistas con las plantillas aproximadas de la temporada 2025/26:
+
+- Premier League, LaLiga, Serie A, Bundesliga y Ligue 1 completas.
+- Los grandes de Portugal, Países Bajos, Turquía, Bélgica y Escocia.
+- Las figuras que juegan fuera de Europa (Arabia Saudí, MLS, Brasil, Argentina, México…), en ligas no simuladas pero disponibles para sus selecciones y para ficharlas.
+
+Las medias son estimaciones y puede faltar algún traspaso reciente. El resto de clubes se completa con jugadores generados. Los datos están en `js/real/`, con una línea `Nombre/POS/NAC/año de nacimiento/media` por jugador.
+
+También se puede cargar un archivo propio en CSV o JSON, que sustituye a la base incluida. Se reconocen directamente:
 
 - Las bases de datos de EA Sports FC / FIFA en CSV (`long_name`, `player_positions`, `overall`, `potential`, `age`, `club_name`, `league_name`, `nationality_name`).
 - Las exportaciones de Transfermarkt (`players.csv`). Como no traen media, se estima a partir del valor de mercado y la edad.
@@ -64,6 +72,7 @@ Los clubes importados sustituyen a los inventados de su país, por orden de nive
 | `js/engine.js` | Motor de partido narrado y simulación rápida |
 | `js/season.js` | Avance diario, finanzas, mercado, junta y final de temporada |
 | `js/realclubs.js` | Clubes reales por país y división |
+| `js/real/*.js` | Base de jugadores reales |
 | `js/import.js` | Equipos reales e importación de jugadores y clubes |
 | `js/store.js` | Guardado (IndexedDB con localStorage como respaldo) |
 | `js/ui.js` | Interfaz |

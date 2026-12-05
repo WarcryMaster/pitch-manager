@@ -52,7 +52,7 @@
     }
     return ['Nico', 'Valdés', 0];
   };
-  N.name = p => p.o ? p.l + ' ' + p.f : p.f + ' ' + p.l;
+  N.name = p => p.o ? p.l + ' ' + p.f : p.f ? p.f + ' ' + p.l : p.l;
   N.short = p => p.o ? p.l + ' ' + p.f : (p.f && p.l ? p.f[0] + '. ' + p.l : p.f || p.l);
 
   // ---------- jugadores ----------
