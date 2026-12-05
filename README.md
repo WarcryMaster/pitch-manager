@@ -2,6 +2,8 @@
 
 Juego de gestión de fútbol en el navegador. Los partidos se narran en texto, minuto a minuto, sin gráficos. Es JavaScript sin dependencias ni compilación.
 
+**Juega aquí:** https://warcrymaster.github.io/pitch-manager/
+
 ## Cómo jugar
 
 Sirve la carpeta con cualquier servidor estático y abre `index.html`:
