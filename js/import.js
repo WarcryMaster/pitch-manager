@@ -95,10 +95,15 @@
       // primero los que indican división 1, luego por nivel
       clubs.sort((a, b) => ((a.div || 1) - (b.div || 1)) || b.lvl - a.lvl);
       const slots = ctry.d1.concat(ctry.d2);
+      // primero los clubes que ya existen con ese nombre (modo de equipos reales); el resto ocupa los huecos libres por orden
+      const byName = new Map(slots.map(id => [norm(st.clubs[id].n), id]));
+      const fixed = clubs.map(cl => byName.get(norm(cl.name)));
+      const taken = new Set(fixed.filter(x => x != null));
+      const free = slots.filter(id => !taken.has(id));
+      const slotOf = clubs.map((cl, i) => fixed[i] != null ? fixed[i] : free.shift());
       clubs.forEach((cl, i) => {
-        if (i >= slots.length) { nOver++; cl.ps.forEach(r => added.push(mk(r, -1))); return; }
-        // sustituye el club generado de más nivel aún no usado en esa división
-        const target = st.clubs[slots[i]];
+        if (slotOf[i] == null) { nOver++; cl.ps.forEach(r => added.push(mk(r, -1))); return; }
+        const target = st.clubs[slotOf[i]];
         for (const p of st.players) if (p.tid === target.id) remove.add(p.id);
         target.n = cl.name; target.s = cl.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3) || target.s; target.real = 1;
         target.lvl = Math.round(cl.lvl * 10) / 10; target.rep = N.repFromLevel(cl.lvl); target.rev = N.revenue(target.rep);
@@ -113,7 +118,7 @@
       });
       // reordena divisiones por nivel tras la importación
       const all = slots.slice().sort((a, b) => st.clubs[b].lvl - st.clubs[a].lvl);
-      const byDiv = new Map(clubs.map((cl, i) => [slots[i], cl.div]));
+      const byDiv = new Map(clubs.map((cl, i) => [slotOf[i], cl.div]));
       const d1 = all.filter(t => byDiv.get(t) === 1), d2f = all.filter(t => byDiv.get(t) === 2);
       const rest = all.filter(t => !d1.includes(t) && !d2f.includes(t));
       const n1 = ctry.d1.length;
@@ -131,6 +136,57 @@
     N.buildIndex(st);
     st.nats.forEach(n => N.autoCall(st, n));
     st.mode = 'real';
+    st.mode = 'real';
     return { ok: true, msg: 'Importados ' + nPl + ' jugadores en ' + nClubs + ' clubes' + (nOver ? ' (' + nOver + ' clubes no cabían en las ligas y sus jugadores quedan libres)' : '') + (bad.length ? '. Filas descartadas: ' + bad.length + ' (p. ej. línea ' + bad.slice(0, 5).join(', ') + ')' : '') + '.', stats: { nPl, nClubs, bad: bad.length } };
   };
+  // ---------- equipos reales ----------
+  // abreviatura de 3 letras sin repetir dentro del país
+  const STOP = new Set(['fc', 'cf', 'ac', 'sc', 'ss', 'ssc', 'as', 'cd', 'ud', 'rcd', 'ca', 'sd', 'afc', 'fk', 'nk', 'hnk', 'ks', 'kv', 'krc', 'rsc', 'sk', 'if', 'bk', 'ik', 'ff', 'aif', 'tsg', 'vfb', 'vfl', 'sv', 'rb', 'club', 'real', 'de', 'la', 'del', 'the', 'cs', 'us', 'ue', 'ce', 'kf', 'ofk', 'mfk', 'msk', 'fa', 'jk', 'ao', 'pas', 'ns', 'nd', 'ns', '1', 'sporting', 'atletico', 'athletic', 'deportivo', 'dinamo', 'dynamo', 'olympique', 'stade', 'racing', 'hapoel', 'maccabi', 'ironi', 'bnei', 'lokomotiv', 'spartak', 'torpedo', 'jong']);
+  const codeFor = (name, want, used) => {
+    if (want && !used.has(want)) { used.add(want); return want; }
+    const words = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean);
+    const main = words.filter(w => !STOP.has(w.toLowerCase()) && /[A-Za-z]/.test(w));
+    const ws = (main.length ? main : words).map(w => w.toUpperCase().replace(/[^A-Z]/g, '')).filter(Boolean);
+    const c = [];
+    if (ws[0]) c.push(ws[0].slice(0, 3));
+    if (ws[1]) c.push(ws[0][0] + ws[1].slice(0, 2), ws[0].slice(0, 2) + ws[1][0]);
+    if (ws[0]) c.push(ws[0][0] + ws[0].slice(-2), ws[0][0] + (ws[0][2] || '') + (ws[0][3] || ''));
+    for (const x of c) if (x.length === 3 && !used.has(x)) { used.add(x); return x; }
+    for (let k = 2; k < 99; k++) { const x = (ws[0] || 'CLB').slice(0, 2) + k; if (!used.has(x)) { used.add(x); return x; } }
+    return want || 'CLB';
+  };
+  const parseList = s => (s || '').split('|').map(x => x.trim()).filter(Boolean).map(x => { const [n, a] = x.split('~'); return { n: n.trim(), a: a ? a.trim().toUpperCase().slice(0, 4) : null }; });
+  // aplica nombres reales a los clubes del mundo: en cada división, el más fuerte de la lista va al club de más nivel
+  // src: { ENG: [[{n,a}...], [...]] } (null = base incluida en el juego). Devuelve cuántos clubes se han renombrado.
+  N.applyRealClubs = (st, src) => {
+    const S = src || Object.fromEntries(Object.entries(N.REAL_CLUBS).map(([c, l]) => [c, l.map(parseList)]));
+    let n = 0;
+    for (const ctry of st.countries) {
+      const L = S[ctry.c]; if (!L) continue;
+      if (!src && N.REAL_LEAGUES[ctry.c]) { [ctry.n1, ctry.n2] = N.REAL_LEAGUES[ctry.c]; }
+      const ids = { 1: ctry.d1.slice().sort((a, b) => st.clubs[b].lvl - st.clubs[a].lvl), 2: ctry.d2.slice().sort((a, b) => st.clubs[b].lvl - st.clubs[a].lvl) };
+      const ren = new Set();
+      for (const d of [1, 2]) (L[d - 1] || []).slice(0, ids[d].length).forEach((x, i) => ren.add(ids[d][i]));
+      const used = new Set(ctry.d1.concat(ctry.d2).filter(id => !ren.has(id)).map(id => st.clubs[id].s));
+      for (const d of [1, 2]) (L[d - 1] || []).slice(0, ids[d].length).forEach((x, i) => { const c = st.clubs[ids[d][i]]; c.n = x.n; c.s = codeFor(x.n, x.a, used); c.real = 1; n++; });
+    }
+    st.clubMode = 'real';
+    return n;
+  };
+  // lista de clubes propia: columnas pais;division;nombre;abreviatura (sustituye la base incluida para esos países)
+  N.importClubs = (st, txt) => {
+    let rows; try { rows = N.parseTable(txt); } catch (e) { return { ok: false, msg: 'No se ha podido leer el archivo: ' + e.message }; }
+    const S = {}; let bad = 0, ok = 0;
+    for (const o0 of rows) {
+      const o = {}; for (const k in o0) o[norm(k)] = o0[k];
+      const c = N.natCode(F(o, 'pais', 'country', 'liga', 'league') || ''); const d = +F(o, 'division', 'div', 'tier') || 1; const name = F(o, 'nombre', 'club', 'name', 'equipo');
+      if (!c || !N.CTRY_BY[c] || !name || (d !== 1 && d !== 2)) { bad++; continue; }
+      const L = S[c] || (S[c] = [[], []]); L[d - 1].push({ n: String(name).trim(), a: F(o, 'abreviatura', 'abr', 'short', 'code') ? String(F(o, 'abreviatura', 'abr', 'short', 'code')).trim().toUpperCase().slice(0, 4) : null }); ok++;
+    }
+    if (!ok) return { ok: false, msg: 'Ninguna fila válida. Columnas: pais;division;nombre;abreviatura.' };
+    const n = N.applyRealClubs(st, S);
+    return { ok: true, msg: 'Lista propia: ' + n + (n === 1 ? ' club' : ' clubes') + ' de ' + Object.keys(S).length + (Object.keys(S).length === 1 ? ' país' : ' países') + (bad ? ' (' + bad + ' filas descartadas)' : '') + '.' };
+  };
+  // la base incluida, como CSV editable
+  N.realClubsCSV = () => ['pais;division;nombre;abreviatura'].concat(Object.entries(N.REAL_CLUBS).flatMap(([c, l]) => l.flatMap((s, i) => parseList(s).map(x => [c, i + 1, x.n, x.a || ''].join(';'))))).join('\n');
 })(typeof window !== 'undefined' ? window : globalThis);

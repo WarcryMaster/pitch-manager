@@ -25,6 +25,15 @@ Luego entra en http://127.0.0.1:5179. Las partidas se guardan solas en el navega
   - Ranking FIFA calculado con un sistema Elo.
 - **Gestión:** alineación y tácticas (también durante el partido), cambios, fichajes y negociación de contratos, ofertas de la IA, finanzas, objetivos de la junta y destitución, cantera, progresión y retirada de jugadores, palmarés y premios.
 
+## Equipos reales o inventados
+
+Al crear la partida se elige entre:
+
+- **Equipos inventados:** nombres generados en el idioma de cada país.
+- **Equipos reales:** los clubes de verdad de las 55 ligas, según la composición aproximada de la temporada 2025/26. Están 1.456 de los 1.476 huecos; los que faltan (algunas segundas divisiones pequeñas) siguen con nombre inventado.
+
+La lista de clubes reales se puede descargar desde la pantalla de inicio, editar y volver a cargar. Columnas: `pais;division;nombre;abreviatura`, del club más fuerte al más débil dentro de cada división. Los datos incluidos están en `js/realclubs.js`.
+
 ## Jugadores reales
 
 Por defecto todos los jugadores son inventados. Para usar jugadores reales, elige «Jugadores reales» al crear la partida y carga tu propio archivo CSV o JSON. El juego no trae datos reales. Columnas (separadas por `;`, `,` o tabulador):
@@ -50,6 +59,7 @@ Los clubes importados sustituyen a los inventados de su país, por orden de nive
 | `js/comps.js` | Calendario, ligas, copas, UEFA y torneos de selecciones |
 | `js/engine.js` | Motor de partido narrado y simulación rápida |
 | `js/season.js` | Avance diario, finanzas, mercado, junta y final de temporada |
-| `js/import.js` | Importación de jugadores reales |
+| `js/realclubs.js` | Clubes reales por país y división |
+| `js/import.js` | Equipos reales e importación de jugadores y clubes |
 | `js/store.js` | Guardado (IndexedDB con localStorage como respaldo) |
 | `js/ui.js` | Interfaz |

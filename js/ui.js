@@ -56,7 +56,7 @@
   const defName = s => userName(s) + ' · ' + SL(s.season);
   function metaOf(id, s) {
     const c = s.clubs[s.user.club];
-    return { id, name: s.saveName || defName(s), team: userName(s), abbr: c ? c.s : s.user.nat || '', col: c ? c.col : 0, season: s.season, day: s.day, mode: s.mode, created: s.created || Date.now(), updated: Date.now() };
+    return { id, name: s.saveName || defName(s), team: userName(s), abbr: c ? c.s : s.user.nat || '', col: c ? c.col : 0, season: s.season, day: s.day, mode: s.mode, clubMode: s.clubMode || 'fict', created: s.created || Date.now(), updated: Date.now() };
   }
   const saver = { dirty: false, run: null };
   function persist() {
@@ -138,6 +138,7 @@
   function go(v) { st.view = v; render(); const m = $('#main'); if (m) m.scrollTop = 0; }
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('pitchmgr.' + k); localStorage.setItem('pitchmgr.' + k, v); } catch (e) { return null; } };
   ui.mini = pref('nav') === 'mini';
+  ui.clubMode = pref('clubs') === 'fict' ? 'fict' : pref('clubs') === 'real' ? 'real' : 'fict';
   function after() { persist(); render(); }
 
   // ---------- menú ----------
@@ -216,7 +217,7 @@
   const kb = n => !n ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(n / 1024) + ' KB';
   function savesTable(list, cur) {
     return `<div class="scroll"><table><thead><tr><th>Partida</th><th>Equipo</th><th>Temp.</th><th class="hide-s">Modo</th><th class="hide-s">Guardada</th><th class="n hide-s">Tamaño</th><th></th></tr></thead><tbody>
-      ${list.map(m => `<tr class="${m.id === cur ? 'me' : ''}"><td><b>${esc(m.name)}</b>${m.id === cur ? ' <span class="tag or">Abierta</span>' : ''}</td><td class="nw"><span class="cb" style="background:hsl(${m.col || 0} 55% 34%)">${esc(m.abbr)}</span> <span class="hide-s">${esc(m.team)}</span></td><td class="nw">${SL(m.season)}</td><td class="hide-s">${m.mode === 'real' ? 'Reales' : 'Inventados'}</td><td class="hide-s nw">${when(m.updated)}</td><td class="n hide-s">${kb(m.size)}</td>
+      ${list.map(m => `<tr class="${m.id === cur ? 'me' : ''}"><td><b>${esc(m.name)}</b>${m.id === cur ? ' <span class="tag or">Abierta</span>' : ''}</td><td class="nw"><span class="cb" style="background:hsl(${m.col || 0} 55% 34%)">${esc(m.abbr)}</span> <span class="hide-s">${esc(m.team)}</span></td><td class="nw">${SL(m.season)}</td><td class="hide-s small">Equipos ${m.clubMode === 'real' ? 'reales' : 'inventados'} · jugadores ${m.mode === 'real' ? 'reales' : 'inventados'}</td><td class="hide-s nw">${when(m.updated)}</td><td class="n hide-s">${kb(m.size)}</td>
         <td class="nw">${m.id === cur ? '' : `<button class="btn sm or" data-a="loadslot" data-id="${esc(m.id)}">Cargar</button> `}<button class="btn sm" data-a="dlslot" data-id="${esc(m.id)}">Descargar</button> <button class="btn sm danger" data-a="askdel" data-id="${esc(m.id)}">Borrar</button></td></tr>`).join('')}
     </tbody></table></div>`;
   }
@@ -235,8 +236,16 @@
       const t = ui.newTeam != null ? L.clubs[ui.newTeam] : null;
       body = `
       <h2>Nueva partida</h2>
+      <h3 style="margin:0 0 8px">Equipos</h3>
       <div class="mode">
-        <button class="${ui.newMode === 'fict' ? 'on' : ''}" data-a="newmode" data-m="fict"><b>Jugadores inventados</b><span class="small mute">Clubes y futbolistas generados. Cada partida es un mundo distinto.</span></button>
+        <button class="${ui.clubMode === 'fict' ? 'on' : ''}" data-a="clubmode" data-m="fict"><b>Equipos inventados</b><span class="small mute">Nombres de club generados en el idioma de cada país.</span></button>
+        <button class="${ui.clubMode === 'real' ? 'on' : ''}" data-a="clubmode" data-m="real"><b>Equipos reales</b><span class="small mute">Los clubes de verdad de las 55 ligas (composición de las últimas temporadas).</span></button>
+      </div>
+      ${ui.clubMode === 'real' ? `<div class="card" style="margin-bottom:16px"><p class="small" style="margin-top:0">Incluye ${L.clubs.filter(c => c.real).length} de ${L.clubs.length} clubes; los huecos que no se conocen con seguridad (algunas segundas divisiones pequeñas) siguen con nombre inventado. Puedes corregir o completar la lista: descárgala, edítala (<code>pais;division;nombre;abreviatura</code>, del más fuerte al más débil) y cárgala.</p>
+        <div class="row"><button class="btn" data-a="clubcsv">Descargar lista de clubes</button><label class="btn" style="cursor:pointer">Cargar lista propia…<input type="file" accept=".csv,.txt,.tsv,.json" data-a="impclubs" hidden></label>${ui.clubMsg ? `<span class="${ui.clubOk ? 'ok' : 'l'}">${esc(ui.clubMsg)}</span>` : ''}</div></div>` : ''}
+      <h3 style="margin:0 0 8px">Jugadores</h3>
+      <div class="mode">
+        <button class="${ui.newMode === 'fict' ? 'on' : ''}" data-a="newmode" data-m="fict"><b>Jugadores inventados</b><span class="small mute">Futbolistas generados. Cada partida es un mundo distinto.</span></button>
         <button class="${ui.newMode === 'real' ? 'on' : ''}" data-a="newmode" data-m="real"><b>Jugadores reales</b><span class="small mute">Importa tu propia base de datos (CSV o JSON) con jugadores, clubes y medias.</span></button>
       </div>
       ${ui.newMode === 'real' ? `<div class="card" style="margin-bottom:16px"><h3>Base de datos de jugadores reales</h3>
@@ -250,7 +259,7 @@
           <p class="row"><label for="newnat">Seleccionador (opcional)</label>${sel('newnat', ui.newNat, [['', '— Solo club —']].concat(N.NATIONS.slice().sort((a, b) => a.n.localeCompare(b.n, 'es')).map(n => [n.c, n.n])), 'id="newnat"')}</p>
           <p class="row"><label for="newname">Nombre de la partida</label><input id="newname" type="text" maxlength="60" data-a="newname" value="${esc(ui.newName || '')}" placeholder="Se pone solo si lo dejas vacío" style="width:min(300px,70vw)"></p>
           <p class="small mute">${t ? 'Dirigirás a <b>' + esc(t.n) + '</b> (' + esc(C.n) + ').' : 'Elige un club de la lista.'}${ui.newNat ? ' Además serás seleccionador de ' + esc(N.natName(ui.newNat)) + '.' : ''} La temporada ${SL(L.season)} arranca el 1 de julio con el mercado de verano abierto.${ui.newMode === 'real' && L.mode !== 'real' ? ' <b>Aún no has importado ningún archivo: se jugará con jugadores inventados.</b>' : ''}</p>
-          <div class="row"><button class="btn or" data-a="newgame" ${t ? '' : 'disabled'}>${t ? 'Empezar con ' + esc(t.n) : 'Elige un club'}</button>${ui.newMode === 'fict' ? '<button class="btn" data-a="reroll">Generar otro mundo</button>' : ''}</div></div></div>`;
+          <div class="row"><button class="btn or" data-a="newgame" ${t ? '' : 'disabled'}>${t ? 'Empezar con ' + esc(t.n) : 'Elige un club'}</button>${!ui.realTxt ? '<button class="btn" data-a="reroll">Generar otro mundo</button>' : ''}</div></div></div>`;
     }
     return `<div class="hero"><div><h1>Pitch Manager</h1><p style="max-width:68ch;margin:0">Dirige un club de cualquiera de las 55 federaciones europeas (dos divisiones por país, copa nacional y Liga de Campeones, Liga Europa, Liga Conferencia y Supercopa) y, si quieres, una de las 211 selecciones del mundo: Mundial, Eurocopa, Copa América, Copa África, Copa de Asia, Copa Oro, Copa de Oceanía, Liga de Naciones y sus clasificaciones. Los partidos se narran en texto, minuto a minuto.</p></div></div>
     <div class="start">
@@ -259,11 +268,24 @@
       <div style="margin-top:20px">${importCard(false)}</div>
     </div>`;
   }
+  // mundo de la pantalla de inicio: se genera y luego se aplican equipos reales, la lista propia y los jugadores importados
+  function buildWorld() {
+    const w = N.newWorld({ mode: 'fict' });
+    if (ui.clubMode === 'real') { N.applyRealClubs(w); if (ui.clubTxt) N.importClubs(w, ui.clubTxt); }
+    else w.clubMode = 'fict';
+    if (ui.newMode === 'real' && ui.realTxt) N.importReal(w, ui.realTxt);
+    return w;
+  }
+  async function rebuildPreview(msg) {
+    busy(msg || 'Generando el mundo…'); await frame();
+    ui.preview = buildWorld(); ui.newTeam = null;
+    busy(false); render();
+  }
   async function makePreview() {
     if (ui.preview || ui.genBusy) return;
     ui.genBusy = true; await frame();
-    ui.preview = N.newWorld({ mode: ui.newMode });
-    ui.genBusy = false; ui.newTeam = null; ui.realMsg = null;
+    ui.preview = buildWorld();
+    ui.genBusy = false; ui.newTeam = null;
     if (!st) render();
   }
 
@@ -671,7 +693,7 @@
     return `<div class="head"><div><h1>Partidas</h1><p>Se guardan solas en este navegador tras cada acción.</p></div><div class="row"><button class="btn or" data-a="menu">Nueva partida o cambiar de partida</button></div></div>
       <div class="grid2"><div class="card"><h3>Partida actual</h3>
         <p class="row"><label for="savename">Nombre</label><input id="savename" type="text" maxlength="60" value="${esc(st.saveName || defName(st))}" style="flex:1"><button class="btn" data-a="rename">Renombrar</button></p>
-        <p class="small mute">Modo: ${st.mode === 'real' ? 'jugadores reales importados' : 'jugadores inventados'} · ${st.players.length.toLocaleString('es-ES')} jugadores · ${st.clubs.length} clubes.</p>
+        <p class="small mute">Modo: equipos ${st.clubMode === 'real' ? 'reales' : 'inventados'}, ${st.mode === 'real' ? 'jugadores reales importados' : 'jugadores inventados'} · ${st.players.length.toLocaleString('es-ES')} jugadores · ${st.clubs.length} clubes.</p>
         <div class="row"><button class="btn" data-a="dlslot" data-id="${esc(ui.slot)}">Descargar copia (.json)</button><button class="btn" data-a="dup">Duplicar</button><button class="btn danger" data-a="askdel" data-id="${esc(ui.slot)}">Borrar</button></div>
         ${ui.saveErr ? `<p class="l">${esc(ui.saveErr)}</p>` : ''}</div>
       <div class="card"><h3>Almacenamiento</h3><p class="small">${us.kind === 'idb' ? 'IndexedDB' : 'localStorage'}${us.used ? ' · ' + kb(us.used) + ' usados de ' + kb(us.quota) : ''}${us.persisted ? ' · persistente' : ''}</p></div></div>
@@ -811,7 +833,9 @@
     theme: () => { const r = document.documentElement; const n = r.dataset.theme === 'light' ? 'dark' : 'light'; r.dataset.theme = n; pref('theme', n); render(); },
     continue: () => doContinue(),
     sim: el => simUntil(el.dataset.k),
-    newmode: el => { if (ui.newMode === el.dataset.m) return; ui.newMode = el.dataset.m; if (ui.newMode === 'fict' && ui.preview && ui.preview.mode === 'real') { ui.preview = null; makePreview(); } render(); },
+    newmode: el => { if (ui.newMode === el.dataset.m) return; ui.newMode = el.dataset.m; if (ui.newMode === 'fict' && ui.realTxt) { ui.realTxt = null; ui.realMsg = null; rebuildPreview(); } else render(); },
+    clubmode: el => { if (ui.clubMode === el.dataset.m) return; ui.clubMode = el.dataset.m; pref('clubs', ui.clubMode); rebuildPreview(ui.clubMode === 'real' ? 'Cargando los clubes reales…' : 'Generando clubes inventados…'); },
+    clubcsv: () => download(N.realClubsCSV(), 'clubes-reales', 'text/csv', '.csv'),
     newd: el => { ui.newD = +el.dataset.d; ui.newTeam = null; render(); },
     pickteam: el => { ui.newTeam = +el.dataset.t; render(); },
     reroll: async () => { ui.preview = null; ui.newTeam = null; render(); await makePreview(); },
@@ -935,7 +959,7 @@
   };
 
   // ---------- eventos del DOM ----------
-  const CHANGE = new Set(['newc', 'newnat', 'newname', 'impsave', 'impreal', 'form', 'autoxi', 'xislot', 'tac', 'ltac', 'subout', 'subin', 'autosub', 'lgc', 'lgmdsel', 'cupc', 'statc', 'ncomp', 'nconf', 'sf', 'sfn', 'sfree', 'clubc', 'clubsel', 'natsel', 'histc', 'bidfee', 'negw', 'negy', 'natmanual']);
+  const CHANGE = new Set(['newc', 'newnat', 'newname', 'impsave', 'impreal', 'impclubs', 'form', 'autoxi', 'xislot', 'tac', 'ltac', 'subout', 'subin', 'autosub', 'lgc', 'lgmdsel', 'cupc', 'statc', 'ncomp', 'nconf', 'sf', 'sfn', 'sfree', 'clubc', 'clubsel', 'natsel', 'histc', 'bidfee', 'negw', 'negy', 'natmanual']);
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-a]');
     if (!el) { if (e.target.id === 'modal') closeModal(); return; }
@@ -955,15 +979,20 @@
       case 'newnat': ui.newNat = v; return render();
       case 'newname': ui.newName = v; return;
       case 'impsave': { const f = el.files && el.files[0]; if (f) f.text().then(importSave); el.value = ''; return; }
+      case 'impclubs': {
+        const f = el.files && el.files[0]; el.value = ''; if (!f) return;
+        f.text().then(async txt => {
+          const r = N.importClubs(N.newWorld({ mode: 'fict' }), txt);
+          ui.clubMsg = r.msg; ui.clubOk = r.ok; if (r.ok) { ui.clubTxt = txt; await rebuildPreview('Aplicando tu lista de clubes…'); } else render();
+        });
+        return;
+      }
       case 'impreal': {
         const f = el.files && el.files[0]; el.value = ''; if (!f) return;
         f.text().then(async txt => {
-          busy('Importando jugadores…'); await frame();
-          ui.preview = N.newWorld({ mode: 'real' });
-          const r = N.importReal(ui.preview, txt);
-          busy(false); ui.realMsg = r.msg; ui.realOk = r.ok; ui.newTeam = null;
-          if (!r.ok) ui.preview = N.newWorld({ mode: 'fict' });
-          render();
+          const r = N.importReal(N.newWorld({ mode: 'fict' }), txt);
+          ui.realMsg = r.msg; ui.realOk = r.ok; ui.realTxt = r.ok ? txt : ui.realTxt;
+          if (r.ok) await rebuildPreview('Importando jugadores…'); else render();
         });
         return;
       }
