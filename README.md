@@ -90,3 +90,11 @@ Las constantes del motor (`N.ENGK`) están ajustadas a las medias del fútbol re
 | `js/import.js` | Equipos reales e importación de jugadores y clubes |
 | `js/store.js` | Guardado (IndexedDB con localStorage como respaldo) |
 | `js/ui.js` | Interfaz |
+
+## Versión
+
+El pie de la pantalla muestra siempre la versión publicada y su fecha. El número está en `index.html` y lo sube solo `.githooks/pre-commit` en cada commit. En una copia nueva del repositorio hay que activarlo una vez:
+
+```
+git config core.hooksPath .githooks
+```

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Sube el número de versión en cada commit. Se ve al pie del juego y va en la dirección de los archivos (?v=1.10),
+# para que el navegador no mezcle archivos de versiones distintas.
+old=$(git show HEAD:index.html 2>/dev/null | sed -n 's/.*id="ver"[^>]*>v1\.\([0-9][0-9]*\) .*/\1/p')
+[ -n "$old" ] || old=$(sed -n 's/.*id="ver"[^>]*>v1\.\([0-9][0-9]*\) .*/\1/p' index.html)
+if [ -z "$old" ]; then echo "pre-commit: no encuentro la versión en index.html" >&2; exit 1; fi
+new="1.$((old + 1))"
+edit() { sed -e "s/?v=[0-9.]*\"/?v=$new\"/g" -e "s|\(id=\"ver\"[^>]*>\)[^<]*<|\1v$new · $(date +%d/%m/%Y)<|" "$@"; }
+# cambia lo que se va a guardar y la copia de trabajo, sin añadir al commit otros cambios a medias de index.html
+blob=$(git show :index.html | edit | git hash-object -w --stdin) || exit 1
+git update-index --cacheinfo "100644,$blob,index.html" || exit 1
+edit -i index.html
+echo "Versión $new"
