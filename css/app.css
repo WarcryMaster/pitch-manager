@@ -206,6 +206,15 @@ tr.cut td{border-bottom:2px solid var(--line2)}
 .legend .av{display:inline-block;min-width:22px;margin-right:3px}
 
 /* partido en directo */
+.keyev{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:0 0 14px;font-size:14.5px}
+.kr{display:grid;grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr);gap:4px 12px;padding:7px 14px;border-bottom:1px solid var(--line)}
+.kr:last-child{border-bottom:0}
+.kr h4{margin:0;text-align:center;font:700 13px/21px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.kr .k0{text-align:right}
+.kr .min{font-weight:700;font-variant-numeric:tabular-nums}
+.kr .cd{display:inline-block;width:9px;height:12px;border-radius:2px;margin:0 4px 0 2px;vertical-align:-1px}
+.kr .pl{font-weight:500}.kr b .pl{font-weight:700}.kr .mute .pl{color:var(--mute);font-weight:400}
+.kr .in,.kr .out{font-size:10px}.kr .in{color:var(--win)}.kr .out{color:var(--loss)}
 .feed{height:min(60vh,560px);overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .ev{display:grid;grid-template-columns:64px 66px minmax(0,1fr);gap:8px;padding:6px 12px;border-bottom:1px solid var(--line);font-size:14.5px;border-left:3px solid transparent}
 .ev .c{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -275,6 +284,7 @@ tr.cut td{border-bottom:2px solid var(--line2)}
   .attrs{grid-template-columns:minmax(0,1fr)}
   .ev{grid-template-columns:50px 58px minmax(0,1fr);padding:6px 8px;font-size:13.5px}
   .board{gap:6px;padding:16px 10px}
+  .keyev{font-size:13px}.kr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:6px 10px}.kr h4{grid-column:1/-1;grid-row:1}
   .hide-s{display:none}
   .top{gap:8px}
   .cont{padding:6px 12px;font-size:17px}

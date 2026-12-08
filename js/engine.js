@@ -49,7 +49,7 @@
       this.ko = N.koContext(st, f);
       this.min = 0; this.sc = [0, 0]; this.over = false; this.half = 1; this.added = [R.int(1, 4), R.int(2, 6)];
       this.st0 = { sh: [0, 0], sot: [0, 0], cor: [0, 0], fou: [0, 0], yel: [0, 0], red: [0, 0], off: [0, 0], pos: [0, 0], xg: [0, 0] };
-      this.en = {}; this.rt = {}; this.mins = {}; this.yc = {}; this.ev = []; this.g = [];
+      this.en = {}; this.rt = {}; this.mins = {}; this.yc = {}; this.ev = []; this.g = []; this.key = [];
       this.user = opt.user != null ? opt.user : -1; // lado del usuario (0 local, 1 visitante) o -1
       this.autoUser = opt.autoUser !== false;
       for (const S of this.S) for (const x of S.on) this.enter(x.id, 0);
@@ -59,7 +59,11 @@
     }
     get P() { return id => N.P(this.st, id); }
     enter(id, m) { const p = N.P(this.st, id); this.en[id] = clamp((p.cond || 100) / 100, 0.5, 1); this.rt[id] = this.rt[id] ?? 6.3; this.mins[id] = this.mins[id] ?? [m, null]; }
-    say(m, t, k, s) { const e = { m, t, k: k || 'info', s: s ?? -1, sc: this.sc.slice() }; this.ev.push(e); if (this.log) this.log.push(e); }
+    // minuto como se lee en un marcador: 45+2, 90+4
+    lab(m) { return this.half === 1 && m > 45 ? '45+' + (m - 45) : this.half === 2 && m > 90 ? '90+' + (m - 90) : '' + m; }
+    // suceso clave para el resumen: [minuto, tipo, lado, id, nombre, id2, nombre2] (id2: asistente o jugador que sale)
+    mark(k, i, id, id2) { const e = [this.lab(this.min), k, i, id, this.nm(id)]; if (id2) e.push(id2, this.nm(id2)); this.key.push(e); }
+    say(m, t, k, s) { const e = { m, l: this.lab(m), t, k: k || 'info', s: s ?? -1, sc: this.sc.slice() }; this.ev.push(e); if (this.log) this.log.push(e); }
     nm(id) { return N.short(N.P(this.st, id)); }
     gk(i) { const x = this.S[i].on.find(x => x.slot === 'POR') || this.S[i].on[0]; return x ? x.id : null; }
     refresh() {
@@ -188,6 +192,7 @@
     goal(i, sid, aid, kind, pen) {
       this.sc[i]++;
       this.g.push([this.min, i, sid, aid || 0, pen ? 1 : 0]);
+      this.mark(pen ? 'pgoal' : 'goal', i, sid, aid);
       this.rt[sid] += 1.0; if (aid) this.rt[aid] += 0.6;
       const gid = this.gk(1 - i); if (gid) this.rt[gid] -= 0.35;
       for (const x of this.S[1 - i].on) if (['DFC', 'LD', 'LI'].includes(x.slot)) this.rt[x.id] -= 0.12;
@@ -202,15 +207,15 @@
       const gid = this.gk(1 - i), g = gid ? N.P(st, gid) : null;
       const pr = clamp(0.78 + (N.P(st, sid).a[0] - 12) * 0.012 - ((g ? g.a[10] : 8) - 12) * 0.012, 0.55, 0.93);
       if (R.f() < pr) { this.st0.sot[i]++; this.goal(i, sid, null, 'goal', true); }
-      else { if (gid) this.rt[gid] += 0.6; this.rt[sid] -= 0.5; this.say(this.min, tx('penmiss', { p: this.nm(sid), g: gid ? this.nm(gid) : 'el portero' }), 'chance', i); }
+      else { if (gid) this.rt[gid] += 0.6; this.rt[sid] -= 0.5; this.mark('pmiss', i, sid); this.say(this.min, tx('penmiss', { p: this.nm(sid), g: gid ? this.nm(gid) : 'el portero' }), 'chance', i); }
     }
     card(i, id, red) {
       const o = { p: this.nm(id), t: N.tname(this.st, this.S[i].tid) };
       if (!red) {
         this.yc[id] = (this.yc[id] || 0) + 1; this.st0.yel[i]++; this.rt[id] -= 0.2;
-        if (this.yc[id] >= 2) { this.st0.red[i]++; this.say(this.min, tx('red2', o), 'red', i); return this.sendOff(i, id); }
-        this.say(this.min, tx('yel', o), 'yel', i);
-      } else { this.st0.red[i]++; this.say(this.min, tx('red', o), 'red', i); this.sendOff(i, id, true); }
+        if (this.yc[id] >= 2) { this.st0.red[i]++; this.mark('red2', i, id); this.say(this.min, tx('red2', o), 'red', i); return this.sendOff(i, id); }
+        this.mark('yel', i, id); this.say(this.min, tx('yel', o), 'yel', i);
+      } else { this.st0.red[i]++; this.mark('red', i, id); this.say(this.min, tx('red', o), 'red', i); this.sendOff(i, id, true); }
     }
     sendOff(i, id, direct) {
       const S = this.S[i]; const k = S.on.findIndex(x => x.id === id); if (k < 0) return;
@@ -225,7 +230,7 @@
       this.refresh();
     }
     injury(i, id) {
-      this.say(this.min, tx('inj', { p: this.nm(id) }), 'inj', i);
+      this.mark('inj', i, id); this.say(this.min, tx('inj', { p: this.nm(id) }), 'inj', i);
       (this.injs || (this.injs = [])).push(id);
       const S = this.S[i];
       if (S.subs < MAXSUBS && S.bench.length) { const x = S.on.find(x => x.id === id); this.doSub(i, id, this.bestFor(i, x.slot), x.slot); }
@@ -242,6 +247,7 @@
       slot = slot || S.on[k].slot;
       S.on[k] = { id: inId, slot }; S.bench = S.bench.filter(b => b !== inId); S.out.push(outId); S.subs++;
       this.mins[outId][1] = this.min; this.enter(inId, this.min);
+      this.mark('sub', i, inId, outId);
       this.say(this.min, 'Cambio en ' + N.tname(this.st, S.tid) + ': entra ' + this.nm(inId) + ' por ' + this.nm(outId) + '.', 'sub', i);
       this.refresh();
       return true;
@@ -385,7 +391,7 @@
     else N.formAdd(st, f);
     N.onResult(st, f);
     if (detail) {
-      const box = { id: f.id, y: f.y, d: f.d, c: f.c, h: f.h, a: f.a, r: f.r, et: f.et, pen: f.pen, g: f.g, stats: res.stats, rt: res.rt, mins: res.mins, ev: detail.ev ? detail.ev.filter(e => e.k !== 'flow').map(e => [e.m, e.t, e.k, e.s]) : null, yc: res.yc, reds: res.reds, injs: res.injs };
+      const box = { id: f.id, y: f.y, d: f.d, c: f.c, h: f.h, a: f.a, r: f.r, et: f.et, pen: f.pen, g: f.g, stats: res.stats, rt: res.rt, mins: res.mins, ev: detail.ev ? detail.ev.filter(e => e.k !== 'flow').map(e => [e.l, e.t, e.k, e.s]) : null, key: detail.key || null, yc: res.yc, reds: res.reds, injs: res.injs };
       st.boxes.unshift(box); if (st.boxes.length > 80) st.boxes.length = 80;
     }
   };
@@ -398,8 +404,8 @@
   N.simFixture = (st, f, game) => {
     if (f.r) return;
     const mine = f.h === st.user.club || f.a === st.user.club || (st.user.nat && (f.h === st.user.natId || f.a === st.user.natId));
-    if (game) { N.applyResult(st, f, game.result(), { ev: game.ev }); return; }
-    if (mine) { const g = new Match(st, f, { log: false, user: -1 }); g.run(); N.applyResult(st, f, g.result(), { ev: g.ev }); return; }
+    if (game) { N.applyResult(st, f, game.result(), { ev: game.ev, key: game.key }); return; }
+    if (mine) { const g = new Match(st, f, { log: false, user: -1 }); g.run(); N.applyResult(st, f, g.result(), { ev: g.ev, key: g.key }); return; }
     N.applyResult(st, f, N.quickResult(st, f));
   };
 })(typeof window !== 'undefined' ? window : globalThis);

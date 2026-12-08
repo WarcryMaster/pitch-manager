@@ -409,6 +409,23 @@
   VIEWS.tactics = () => `<div class="head"><div><h1>Tácticas y alineación</h1><p>${esc(T(st.user.club).n)}</p></div></div>${tacticsPanel(st.user.club)}`;
 
   // ---------- partido en directo ----------
+  // resumen del partido: goles, tarjetas y cambios de cada equipo, con los locales a la izquierda
+  function keyEvents(key, full) {
+    const who = (id, n) => P(id) ? `<a href="#" class="pl" data-a="player" data-id="${id}">${esc(n)}</a>` : esc(n);
+    const rows = [
+      ['Goles', ['goal', 'pgoal'], e => `<b>${who(e[3], e[4])}</b>${e[1] === 'pgoal' ? ' (penalti)' : ''}${e[5] ? ` <span class="mute">asist. ${who(e[5], e[6])}</span>` : ''}`, true],
+      ['Penaltis fallados', ['pmiss'], e => who(e[3], e[4])],
+      ['Amarillas', ['yel'], e => '<span class="cd y"></span>' + who(e[3], e[4]), full],
+      ['Expulsiones', ['red', 'red2'], e => `<span class="cd r"></span><b>${who(e[3], e[4])}</b>${e[1] === 'red2' ? ' <span class="mute">doble amarilla</span>' : ''}`, full],
+      ['Cambios', ['sub'], e => `<span class="in">▲</span> ${who(e[3], e[4])} <span class="out">▼</span> <span class="mute">${who(e[5], e[6])}</span>`, full],
+      ['Lesiones', ['inj'], e => who(e[3], e[4])]
+    ];
+    return `<section class="keyev" aria-label="Resumen del partido">${rows.map(([lab, ks, fmt, always]) => {
+      const l = key.filter(e => ks.includes(e[1])); if (!l.length && !always) return '';
+      const col = i => `<div class="k${i}">${l.filter(e => e[2] === i).map(e => `<div><span class="min">${e[0]}'</span> ${fmt(e)}</div>`).join('') || '<span class="mute">—</span>'}</div>`;
+      return `<div class="kr">${col(0)}<h4>${lab}</h4>${col(1)}</div>`;
+    }).join('')}</section>`;
+  }
   VIEWS.match = () => {
     if (!live) return '<p>No hay partido en juego.</p>';
     const g = live.game, f = live.f, me = live.side;
@@ -425,9 +442,10 @@
         <div class="mid"><span class="small">${esc(compName(f.c))}</span><div class="sc">${g.sc[0]} - ${g.sc[1]}</div><b>${mm}</b>${g.ko && (g.ko.agg[0] || g.ko.agg[1]) ? `<div class="small">Global ${g.sc[0] + g.ko.agg[0]}-${g.sc[1] + g.ko.agg[1]}</div>` : ''}${g.pens ? `<div class="small">Penaltis ${g.pens.k[0]}-${g.pens.k[1]}</div>` : ''}</div>
         <div class="side"><div class="ab">${esc(N.tshort(st, A.tid))}</div><div class="nm">${esc(T(A.tid).n)}</div></div></div>
       <div class="row" style="margin:12px 0">${g.over ? '<button class="btn or" data-a="finishlive">Terminar y continuar</button>' : sp.map(s => `<button class="btn sm ${ui.speed === s[0] && !live.paused ? 'pri' : ''}" data-a="speed" data-s="${s[0]}">${s[1]}</button>`).join('') + `<button class="btn sm ${live.paused ? 'pri' : ''}" data-a="pause">${live.paused ? 'Reanudar' : 'Pausa'}</button><button class="btn sm" data-a="tofinal">Ir al final</button>`}</div>
+      ${keyEvents(g.key, true)}
       <div class="grid2"><div>
         <div class="tabs"><button class="${ui.tab === 'feed' ? 'on' : ''}" data-a="tab" data-t="feed">Narración</button><button class="${ui.tab === 'stats' ? 'on' : ''}" data-a="tab" data-t="stats">Estadísticas</button><button class="${ui.tab === 'line' ? 'on' : ''}" data-a="tab" data-t="line">Alineaciones</button></div>
-        ${ui.tab === 'feed' ? `<div class="feed" id="feed">${ev.map(e => `<div class="ev ${e.k} ${e.s === me ? 'mine' : ''}"><span class="c">${e.m}'</span><span class="s">${e.sc[0]}-${e.sc[1]}</span><span class="x">${e.k === 'yel' ? '<span class="cd y"></span>' : e.k === 'red' ? '<span class="cd r"></span>' : ''}${esc(e.t)}</span></div>`).join('')}</div>` :
+        ${ui.tab === 'feed' ? `<div class="feed" id="feed">${ev.map(e => `<div class="ev ${e.k} ${e.s === me ? 'mine' : ''}"><span class="c">${e.l}'</span><span class="s">${e.sc[0]}-${e.sc[1]}</span><span class="x">${e.k === 'yel' ? '<span class="cd y"></span>' : e.k === 'red' ? '<span class="cd r"></span>' : ''}${esc(e.t)}</span></div>`).join('')}</div>` :
         ui.tab === 'stats' ? `<div class="card">${sbar('Posesión %', res.stats.pos[0], res.stats.pos[1])}${sbar('Tiros', res.stats.sh[0], res.stats.sh[1])}${sbar('A puerta', res.stats.sot[0], res.stats.sot[1])}${sbar('Goles esperados', res.stats.xg[0], res.stats.xg[1], x => (+x).toFixed(2))}${sbar('Córners', res.stats.cor[0], res.stats.cor[1])}${sbar('Faltas', res.stats.fou[0], res.stats.fou[1])}${sbar('Amarillas', res.stats.yel[0], res.stats.yel[1])}${sbar('Rojas', res.stats.red[0], res.stats.red[1])}${sbar('Fueras de juego', res.stats.off[0], res.stats.off[1])}</div>` :
         `<div class="grid2"><div class="card"><h3>${esc(T(H.tid).n)}</h3>${lineup(0)}</div><div class="card"><h3>${esc(T(A.tid).n)}</h3>${lineup(1)}</div></div>`}
       </div><div>
@@ -772,14 +790,16 @@
   function boxModal(i) {
     const b = st.boxes[i]; if (!b) return;
     const sides = [b.h, b.a];
-    const scorers = s => b.g.filter(x => x[1] === s).map(x => { const p = P(x[2]); return esc(p ? N.short(p) : '?') + ' ' + x[0] + "'" + (x[4] ? ' (p)' : ''); }).join(', ');
+    // los partidos guardados antes de existir el resumen solo tienen los goles
+    const sn = id => { const p = PX(id); return p ? N.short(p) : 'Retirado'; };
+    const key = b.key || b.g.map(x => [x[0], x[4] ? 'pgoal' : 'goal', x[1], x[2], sn(x[2])].concat(x[3] ? [x[3], sn(x[3])] : []));
     const lineup = tid => Object.keys(b.mins).map(Number).filter(id => { const p = P(id); return p && (p.tid === tid || (N.isNat(tid) && p.nat === T(tid).c)); }).map(id => { const p = P(id); const m = b.mins[id]; return `<tr><td>${plink(p)}</td><td class="small mute">${m[0] ? 'entra ' + m[0] + "'" : m[1] < 90 ? 'sale ' + m[1] + "'" : ''}</td><td class="n"><span class="rt ${b.rt[id] >= 7.2 ? 'hi' : b.rt[id] < 5.8 ? 'lo' : ''}">${N.clamp(b.rt[id], 3, 10).toFixed(1)}</span></td></tr>`; }).join('');
     const s = b.stats || {};
     const line = (l, k) => s[k] ? `<tr><td class="n">${s[k][0]}</td><td style="text-align:center" class="small mute">${l}</td><td>${s[k][1]}</td></tr>` : '';
     modal(`<h2>${tfull(b.h)} ${b.r[0]}-${b.r[1]} ${tfull(b.a)}</h2><p class="mute">${esc(compName(b.c))} · ${esc(DW(b.d, b.y))}${b.pen ? ' · penaltis ' + b.pen[0] + '-' + b.pen[1] : b.et ? ' · tras prórroga' : ''}</p>
-      <p class="small"><b>Goles:</b> ${scorers(0) || '—'} | ${scorers(1) || '—'}</p>
+      ${keyEvents(key, !!b.key)}
       <div class="grid2"><div><table><tbody>${line('Posesión %', 'pos')}${line('Tiros', 'sh')}${line('A puerta', 'sot')}${line('Goles esperados', 'xg')}${line('Córners', 'cor')}${line('Faltas', 'fou')}</tbody></table>
-        ${b.ev ? `<h3 style="margin-top:12px">Resumen</h3><div class="feed" style="height:300px">${b.ev.map(e => `<div class="ev ${e[2]}"><span class="c">${e[0]}'</span><span class="s"></span><span class="x">${e[2] === 'yel' ? '<span class="cd y"></span>' : e[2] === 'red' ? '<span class="cd r"></span>' : ''}${esc(e[1])}</span></div>`).join('')}</div>` : ''}</div>
+        ${b.ev ? `<h3 style="margin-top:12px">Narración</h3><div class="feed" style="height:300px">${b.ev.map(e => `<div class="ev ${e[2]}"><span class="c">${e[0]}'</span><span class="s"></span><span class="x">${e[2] === 'yel' ? '<span class="cd y"></span>' : e[2] === 'red' ? '<span class="cd r"></span>' : ''}${esc(e[1])}</span></div>`).join('')}</div>` : ''}</div>
       <div>${sides.map(t => `<h3>${esc(T(t).n)}</h3><table><tbody>${lineup(t)}</tbody></table>`).join('')}</div></div>`);
   }
   function firedModal() {
