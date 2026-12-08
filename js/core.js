@@ -405,19 +405,4 @@
     let s = 0; for (const x of L.xi) s += N.ovrAt(N.P(st, x.id), x.slot);
     return L.xi.length ? s / 11 : 0;
   };
-  const MEN = { def: [0.74, 0.8], cau: [0.88, 0.9], equ: [1, 1], ofe: [1.13, 1.1], ata: [1.26, 1.24] };
-  // goles esperados de A contra B
-  N.xgFor = (ra, rb, opt) => {
-    const d1 = ra.att - rb.def, d2 = ra.mid - rb.mid, d3 = rb.gk - ra.att;
-    let l = 1.32 * Math.exp(0.034 * d1 + 0.024 * d2 - 0.011 * d3);
-    if (opt) {
-      l *= opt.home ? 1.13 : opt.neutral ? 1 : 0.9;
-      const ma = MEN[opt.menA] || MEN.equ, mb = MEN[opt.menB] || MEN.equ;
-      l *= ma[0] * mb[1];
-      if (opt.pressA === 'alta') l *= 1.03; if (opt.pressB === 'alta') l *= 0.94; if (opt.pressB === 'baja') l *= 1.04;
-      if (opt.tempoA === 'rapido' || opt.tempoB === 'rapido') l *= 1.05;
-      if (opt.tempoA === 'lento') l *= 0.95;
-    }
-    return clamp(l, 0.08, 6);
-  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -309,11 +309,13 @@ tr.z-down td:first-child{box-shadow:inset 4px 0 0 var(--loss)}
 tr.me.z-ucl td:first-child,tr.me.z-uel td:first-child,tr.me.z-uecl td:first-child,tr.me.z-up td:first-child,tr.me.z-down td:first-child,tr.me.z-ko td:first-child{background:var(--sel)}
 .zl{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mute);margin-top:8px}
 .zl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-.ev{grid-template-columns:48px 62px minmax(0,1fr)}
+.ev{grid-template-columns:42px 34px minmax(0,1fr)}
 .ev.goal{background:color-mix(in srgb,var(--or) 13%,transparent)}
 .ev.goal .x{font-weight:700}
 .ev.end{background:var(--panel2);font-weight:700}
-.ev.flow .x,.ev.sub .x,.ev.info .x,.ev.foul .x{color:var(--mute)}
+.ev.flow .x,.ev.sub .x,.ev.info .x,.ev.foul .x,.ev.off .x,.ev.miss .x{color:var(--mute)}
+.ev.pen{background:color-mix(in srgb,var(--or) 7%,transparent)}
+.feedsel{margin:0 0 8px}
 .ev .x .cd{display:inline-block;width:9px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .cd.y{background:#facc15}.cd.r{background:#ef4444}
 .ev.mine{border-left-color:var(--or)}

@@ -2,7 +2,7 @@
 {
   const N = window.PM;
   let st = null, live = null;
-  const ui = { sort: { k: 'ovr', d: -1 }, speed: 350, timer: null, tab: 'feed', lgC: null, lgD: 1, lgMd: null, cupC: null, euro: 'UCL', ncomp: null, nconf: '', clubC: null, clubId: null, natView: null,
+  const ui = { sort: { k: 'ovr', d: -1 }, speed: 1800, feedAll: true, timer: null, tab: 'feed', lgC: null, lgD: 1, lgMd: null, cupC: null, euro: 'UCL', ncomp: null, nconf: '', clubC: null, clubId: null, natView: null,
     srch: { pos: '', age: 40, ovr: 0, val: 0, nat: '', ctry: '', free: false }, newMode: 'fict', newC: 'ESP', newD: 1, newTeam: null, newNat: '', statC: null, histC: 'UCL', lastView: null, schedT: 'club' };
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -138,6 +138,7 @@
   function go(v) { st.view = v; render(); const m = $('#main'); if (m) m.scrollTop = 0; }
   const pref = (k, v) => { try { if (v === undefined) return localStorage.getItem('pitchmgr.' + k); localStorage.setItem('pitchmgr.' + k, v); } catch (e) { return null; } };
   ui.mini = pref('nav') === 'mini';
+  ui.feedAll = pref('feed') !== 'key';
   ui.clubMode = pref('clubs') === 'fict' ? 'fict' : pref('clubs') === 'real' ? 'real' : 'fict';
   function after() { persist(); render(); }
 
@@ -426,17 +427,22 @@
       return `<div class="kr">${col(0)}<h4>${lab}</h4>${col(1)}</div>`;
     }).join('')}</section>`;
   }
+  // milisegundos entre jugadas
+  const SPEEDS = [[4000, 'Lenta'], [1800, 'Normal'], [500, 'Rápida'], [40, 'Turbo']];
+  // jugadas que no salen en «Solo lo importante»
+  const MINOR = { flow: 1, foul: 1, miss: 1, off: 1 };
+  const pct = (s, i) => s.pas[i] ? Math.round(s.ok[i] / s.pas[i] * 100) : 0;
   VIEWS.match = () => {
     if (!live) return '<p>No hay partido en juego.</p>';
     const g = live.game, f = live.f, me = live.side;
     const H = g.S[0], A = g.S[1];
-    const mm = g.pens ? 'Penaltis' : g.over ? 'Final' : (g.half === 1 && g.min > 45 ? '45+' + (g.min - 45) : g.half === 2 && g.min > 90 ? '90+' + (g.min - 90) : g.min) + "'";
+    const mm = g.pens ? 'Penaltis' : g.over ? 'Final' : g.lab() + "'";
     const res = g.result();
-    const sp = [[900, 'Lenta'], [350, 'Normal'], [120, 'Rápida'], [25, 'Turbo']];
-    const S = g.S[me];
+    const sp = SPEEDS;
+    const S = g.S[me], en = g.en, rt = g.rt; // energía y nota de cada uno
     const sbar = (lab, a, b, fmt) => { const t = (+a) + (+b) || 1; return `<div class="sbar"><span>${fmt ? fmt(a) : a}</span><div><div class="lab">${lab}</div><div class="bars"><i style="width:${a / t * 100}%"></i><b style="width:${b / t * 100}%"></b></div></div><span>${fmt ? fmt(b) : b}</span></div>`; };
-    const lineup = i => { const s = g.S[i]; return `<table><tbody>${s.on.map(x => { const p = P(x.id); return `<tr><td><span class="pos">${x.slot}</span></td><td>${plink(p)}${g.yc[x.id] ? ' <span class="cd y" style="display:inline-block;width:8px;height:11px;border-radius:2px;background:#facc15"></span>' : ''}</td><td class="n">${energy(g.en[x.id])}</td><td class="n"><span class="rt ${g.rt[x.id] >= 7.2 ? 'hi' : g.rt[x.id] < 5.8 ? 'lo' : ''}">${N.clamp(g.rt[x.id], 3, 10).toFixed(1)}</span></td></tr>`; }).join('')}</tbody></table><p class="small mute">Banquillo: ${s.bench.map(id => esc(N.short(P(id)))).join(', ') || '—'} · Cambios ${s.subs}/5</p>`; };
-    const ev = g.ev.slice().reverse();
+    const lineup = i => { const s = g.S[i]; return `<table><tbody>${s.on.map(x => { const p = P(x.id); return `<tr><td><span class="pos">${x.slot}</span></td><td>${plink(p)}${g.yc[x.id] ? ' <span class="cd y" style="display:inline-block;width:8px;height:11px;border-radius:2px;background:#facc15"></span>' : ''}</td><td class="n">${energy(en[x.id])}</td><td class="n"><span class="rt ${rt[x.id] >= 7.2 ? 'hi' : rt[x.id] < 5.8 ? 'lo' : ''}">${N.clamp(rt[x.id], 3, 10).toFixed(1)}</span></td></tr>`; }).join('')}</tbody></table><p class="small mute">Banquillo: ${s.bench.map(id => esc(N.short(P(id)))).join(', ') || '—'} · Cambios ${s.subs}/5</p>`; };
+    const ev = g.ev.filter(e => ui.feedAll || !MINOR[e.k]).reverse();
     return `<div class="board live" style="--h:${tcol(H.tid)};--a:${tcol(A.tid)}">
         <div class="side"><div class="ab">${esc(N.tshort(st, H.tid))}</div><div class="nm">${esc(T(H.tid).n)}</div></div>
         <div class="mid"><span class="small">${esc(compName(f.c))}</span><div class="sc">${g.sc[0]} - ${g.sc[1]}</div><b>${mm}</b>${g.ko && (g.ko.agg[0] || g.ko.agg[1]) ? `<div class="small">Global ${g.sc[0] + g.ko.agg[0]}-${g.sc[1] + g.ko.agg[1]}</div>` : ''}${g.pens ? `<div class="small">Penaltis ${g.pens.k[0]}-${g.pens.k[1]}</div>` : ''}</div>
@@ -445,15 +451,15 @@
       ${keyEvents(g.key, true)}
       <div class="grid2"><div>
         <div class="tabs"><button class="${ui.tab === 'feed' ? 'on' : ''}" data-a="tab" data-t="feed">Narración</button><button class="${ui.tab === 'stats' ? 'on' : ''}" data-a="tab" data-t="stats">Estadísticas</button><button class="${ui.tab === 'line' ? 'on' : ''}" data-a="tab" data-t="line">Alineaciones</button></div>
-        ${ui.tab === 'feed' ? `<div class="feed" id="feed">${ev.map(e => `<div class="ev ${e.k} ${e.s === me ? 'mine' : ''}"><span class="c">${e.l}'</span><span class="s">${e.sc[0]}-${e.sc[1]}</span><span class="x">${e.k === 'yel' ? '<span class="cd y"></span>' : e.k === 'red' ? '<span class="cd r"></span>' : ''}${esc(e.t)}</span></div>`).join('')}</div>` :
-        ui.tab === 'stats' ? `<div class="card">${sbar('Posesión %', res.stats.pos[0], res.stats.pos[1])}${sbar('Tiros', res.stats.sh[0], res.stats.sh[1])}${sbar('A puerta', res.stats.sot[0], res.stats.sot[1])}${sbar('Goles esperados', res.stats.xg[0], res.stats.xg[1], x => (+x).toFixed(2))}${sbar('Córners', res.stats.cor[0], res.stats.cor[1])}${sbar('Faltas', res.stats.fou[0], res.stats.fou[1])}${sbar('Amarillas', res.stats.yel[0], res.stats.yel[1])}${sbar('Rojas', res.stats.red[0], res.stats.red[1])}${sbar('Fueras de juego', res.stats.off[0], res.stats.off[1])}</div>` :
+        ${ui.tab === 'feed' ? `<div class="row feedsel" role="group" aria-label="Qué se narra"><button class="btn sm ${ui.feedAll ? 'pri' : ''}" data-a="feedall" data-v="1">Todas las jugadas</button><button class="btn sm ${ui.feedAll ? '' : 'pri'}" data-a="feedall" data-v="">Solo lo importante</button></div><div class="feed" id="feed">${ev.map(e => `<div class="ev ${e.k} ${e.s === me ? 'mine' : ''}"><span class="c">${e.l}'</span><span class="s">${e.sc[0]}-${e.sc[1]}</span><span class="x">${e.k === 'yel' ? '<span class="cd y"></span>' : e.k === 'red' ? '<span class="cd r"></span>' : ''}${esc(e.t)}</span></div>`).join('')}</div>` :
+        ui.tab === 'stats' ? `<div class="card">${sbar('Posesión %', res.stats.pos[0], res.stats.pos[1])}${sbar('Pases', res.stats.pas[0], res.stats.pas[1])}${sbar('Pases acertados %', pct(res.stats, 0), pct(res.stats, 1))}${sbar('Tiros', res.stats.sh[0], res.stats.sh[1])}${sbar('A puerta', res.stats.sot[0], res.stats.sot[1])}${sbar('Goles esperados', res.stats.xg[0], res.stats.xg[1], x => (+x).toFixed(2))}${sbar('Regates', res.stats.reg[0], res.stats.reg[1])}${sbar('Recuperaciones', res.stats.rob[0], res.stats.rob[1])}${sbar('Córners', res.stats.cor[0], res.stats.cor[1])}${sbar('Faltas', res.stats.fou[0], res.stats.fou[1])}${sbar('Amarillas', res.stats.yel[0], res.stats.yel[1])}${sbar('Rojas', res.stats.red[0], res.stats.red[1])}${sbar('Fueras de juego', res.stats.off[0], res.stats.off[1])}</div>` :
         `<div class="grid2"><div class="card"><h3>${esc(T(H.tid).n)}</h3>${lineup(0)}</div><div class="card"><h3>${esc(T(A.tid).n)}</h3>${lineup(1)}</div></div>`}
       </div><div>
         ${g.over ? '' : `<div class="card"><h3>Banquillo · ${esc(T(S.tid).n)}</h3>
           <p class="row"><label>Mentalidad ${sel('ltac', S.tac.men, N.MENTALITY, 'data-k="men"')}</label></p>
           <p class="row"><label>Presión ${sel('ltac', S.tac.press, N.PRESS, 'data-k="press"')}</label> <label>Ritmo ${sel('ltac', S.tac.tempo, N.TEMPO, 'data-k="tempo"')}</label></p>
           <h4 style="margin:12px 0 6px">Cambio (${S.subs}/5)</h4>
-          <div class="row">${sel('subout', ui.subOut || '', [['', 'Sale…']].concat(S.on.map(x => [x.id, x.slot + ' ' + N.short(P(x.id)) + ' (' + Math.round(g.en[x.id] * 100) + '%)'])))}
+          <div class="row">${sel('subout', ui.subOut || '', [['', 'Sale…']].concat(S.on.map(x => [x.id, x.slot + ' ' + N.short(P(x.id)) + ' (' + Math.round(en[x.id] * 100) + '%)'])))}
           ${sel('subin', ui.subIn || '', [['', 'Entra…']].concat(S.bench.map(id => [id, P(id).pos + ' ' + N.short(P(id)) + ' (' + P(id).ovr + ')'])))}
           <button class="btn sm or" data-a="dosub" ${S.subs >= 5 ? 'disabled' : ''}>Hacer cambio</button></div>
           <label class="row" style="margin-top:10px"><input type="checkbox" data-a="autosub" ${g.autoUser ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--or)"> Cambios automáticos del asistente</label></div>`}
@@ -463,7 +469,9 @@
   function tick() {
     clearTimeout(ui.timer);
     if (!live || live.paused || st.view !== 'match') return;
-    const g = live.game; if (!g.over) g.step();
+    const g = live.game, n = g.ev.length;
+    // si solo se ve lo importante, avanza hasta la siguiente jugada destacada (o unos minutos, para que corra el reloj)
+    let k = 0; do g.step(); while (!ui.feedAll && !g.over && ++k < 6 && g.ev.slice(n).every(e => MINOR[e.k]));
     if (g.over) return render();
     renderMatchOnly();
     if (!g.over) ui.timer = setTimeout(tick, ui.speed);
@@ -476,10 +484,10 @@
     ui.tab = 'feed'; ui.subOut = ''; ui.subIn = '';
     go('match');
   }
-  function finishLive() {
+  async function finishLive() {
     const g = live.game; if (!g.over) g.run();
     const f = live.f; const me = live.side;
-    N.simDay(st, g);
+    busy('Simulando la jornada…'); await frame(); await playDay(g); busy(false);
     live = null;
     const my = f.r[me], op = f.r[1 - me];
     toast((f.win != null ? (uTids().includes(f.win) ? 'Pasamos de ronda. ' : 'Eliminados. ') : '') + (my > op ? 'Victoria ' : my < op ? 'Derrota ' : 'Empate ') + my + '-' + op + '.');
@@ -798,7 +806,7 @@
     const line = (l, k) => s[k] ? `<tr><td class="n">${s[k][0]}</td><td style="text-align:center" class="small mute">${l}</td><td>${s[k][1]}</td></tr>` : '';
     modal(`<h2>${tfull(b.h)} ${b.r[0]}-${b.r[1]} ${tfull(b.a)}</h2><p class="mute">${esc(compName(b.c))} · ${esc(DW(b.d, b.y))}${b.pen ? ' · penaltis ' + b.pen[0] + '-' + b.pen[1] : b.et ? ' · tras prórroga' : ''}</p>
       ${keyEvents(key, !!b.key)}
-      <div class="grid2"><div><table><tbody>${line('Posesión %', 'pos')}${line('Tiros', 'sh')}${line('A puerta', 'sot')}${line('Goles esperados', 'xg')}${line('Córners', 'cor')}${line('Faltas', 'fou')}</tbody></table>
+      <div class="grid2"><div><table><tbody>${line('Posesión %', 'pos')}${s.pas ? line('Pases', 'pas') + `<tr><td class="n">${pct(s, 0)}</td><td style="text-align:center" class="small mute">Pases acertados %</td><td>${pct(s, 1)}</td></tr>` + line('Regates', 'reg') + line('Recuperaciones', 'rob') : ''}${line('Tiros', 'sh')}${line('A puerta', 'sot')}${line('Goles esperados', 'xg')}${line('Córners', 'cor')}${line('Faltas', 'fou')}${line('Fueras de juego', 'off')}</tbody></table>
         ${b.ev ? `<h3 style="margin-top:12px">Narración</h3><div class="feed" style="height:300px">${b.ev.map(e => `<div class="ev ${e[2]}"><span class="c">${e[0]}'</span><span class="s"></span><span class="x">${e[2] === 'yel' ? '<span class="cd y"></span>' : e[2] === 'red' ? '<span class="cd r"></span>' : ''}${esc(e[1])}</span></div>`).join('')}</div>` : ''}</div>
       <div>${sides.map(t => `<h3>${esc(T(t).n)}</h3><table><tbody>${lineup(t)}</tbody></table>`).join('')}</div></div>`);
   }
@@ -811,6 +819,16 @@
   }
 
   // ---------- simulación ----------
+  // juega el día entero cediendo la pantalla cada poco
+  async function playDay(game) {
+    const day = N.dateStr(st.season, st.day);
+    N.dayEvents(st);
+    const l0 = (st.fxDay[st.day] || []).filter(f => !f.r && !N.isMine(st, f));
+    const done = await N.poolPlay(st, l0, n => busy('Simulando… ' + day + ' · ' + n + ' de ' + l0.length + ' partidos'));
+    while (!N.playDay(st, game, 120, done)) { const l = st.fxDay[st.day]; busy('Simulando… ' + day + ' · ' + l.filter(f => f.r).length + ' de ' + l.length + ' partidos'); await frame(); }
+    N.dayEnd(st);
+    if (Date.now() - (ui.lastFrame || 0) > 120) { busy('Simulando… ' + day); await frame(); ui.lastFrame = Date.now(); }
+  }
   async function simUntil(kind) {
     document.querySelectorAll('details.menu').forEach(d => d.open = false);
     if (live) return go('match');
@@ -826,10 +844,9 @@
       const f = N.userFxToday(st);
       if (f && kind !== 'season') { if (n > 0 || kind === 'next') break; }
       if (st.fired) break;
-      N.simDay(st);
+      await playDay();
       n++;
       if (kind === 'next' && st.inbox.filter(m => m.k === 'bid' && m.open).length > bids0) break;
-      if (n % 3 === 0) { busy('Simulando… ' + N.dateStr(st.season, st.day)); await frame(); }
     }
     busy(false);
     const f = N.userFxToday(st);
@@ -916,15 +933,16 @@
     readall: () => { st.inbox.forEach(m => m.read = true); after(); },
     readmsg: el => { const m = st.inbox.find(x => x.id === +el.dataset.m); if (m && !m.read) { m.read = true; persist(); el.classList.remove('unread'); } },
     live: () => { const f = N.userFxToday(st); if (f) startLive(f); },
-    quicksim: () => {
+    quicksim: async () => {
       closeModal(); const f = N.userFxToday(st); if (!f) return;
-      N.simDay(st);
+      busy('Simulando la jornada…'); await frame(); await playDay(); busy(false);
       const me = uTids().includes(f.h) ? 0 : 1; const my = f.r[me], op = f.r[1 - me];
       toast((my > op ? 'Victoria ' : my < op ? 'Derrota ' : 'Empate ') + my + '-' + op + ' contra ' + T(me ? f.h : f.a).n + '.');
       after(); const bi = st.boxes.findIndex(b => b.id === f.id); if (bi >= 0) boxModal(bi);
     },
     box: el => boxModal(+el.dataset.i),
     speed: el => { ui.speed = +el.dataset.s; live.paused = false; renderMatchOnly(); tick(); },
+    feedall: el => { ui.feedAll = !!el.dataset.v; pref('feed', ui.feedAll ? 'all' : 'key'); renderMatchOnly(); },
     pause: () => { live.paused = !live.paused; renderMatchOnly(); if (!live.paused) tick(); },
     tofinal: () => { live.game.run(); render(); },
     finishlive: () => finishLive(),
@@ -988,7 +1006,7 @@
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-a]');
     if (!el) { if (e.target.id === 'modal') closeModal(); return; }
-    const a = el.dataset.a;
+    const a = el.dataset.a; if (!$('#busy').hidden) return e.preventDefault(); // simulando
     if (CHANGE.has(a)) return;
     if (el.tagName === 'A' || el.tagName === 'BUTTON') e.preventDefault();
     if (el.tagName === 'TR' && e.target.closest('a,button,input,select')) { if (e.target.closest('[data-a]') !== el) return; }

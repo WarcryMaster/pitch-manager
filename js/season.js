@@ -49,15 +49,18 @@
   N.userTids = st => { const t = []; if (st.user.club >= 0) t.push(st.user.club); if (st.user.natId != null) t.push(st.user.natId); return t; };
   N.userFxToday = st => { const u = N.userTids(st); return (st.fxDay[st.day] || []).find(f => !f.r && (u.includes(f.h) || u.includes(f.a))) || null; };
   N.nextUserFx = st => { const u = N.userTids(st); return st.fx.filter(f => !f.r && (u.includes(f.h) || u.includes(f.a)) && f.d >= st.day).sort((a, b) => a.d - b.d)[0] || null; };
-  N.simDay = (st, game) => {
-    N.dayEvents(st);
+  // juega los partidos del día que falten (done: resultados ya calculados en otros hilos); con ms para al pasar ese tiempo y devuelve false si quedan (para no congelar la pantalla)
+  N.playDay = (st, game, ms, done) => {
+    N.dayEvents(st); const t0 = Date.now();
     for (const f of (st.fxDay[st.day] || []).slice()) {
       if (f.r) continue;
-      N.simFixture(st, f, game && game.f === f ? game : null);
+      if (ms && Date.now() - t0 > ms) return false;
+      N.simFixture(st, f, game && game.f === f ? game : null, done && done.get(f));
       if (!N.isNat(f.h) && f.c !== 'FRIENDLY') N.gate(st, f);
     }
-    N.dayEnd(st);
+    return true;
   };
+  N.simDay = (st, game) => { N.playDay(st, game); N.dayEnd(st); };
   N.dayEnd = st => {
     for (const p of st.players) {
       if (p.cond < 100) p.cond = Math.min(100, p.cond + 7);

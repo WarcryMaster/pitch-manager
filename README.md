@@ -1,6 +1,6 @@
 # Pitch Manager
 
-Juego de gestión de fútbol en el navegador. Los partidos se narran en texto, minuto a minuto, sin gráficos. Es JavaScript sin dependencias ni compilación.
+Juego de gestión de fútbol en el navegador. Los partidos se narran en texto, jugada a jugada, sin gráficos. Es JavaScript sin dependencias ni compilación.
 
 **Juega aquí:** https://warcrymaster.github.io/pitch-manager/
 
@@ -61,6 +61,18 @@ nombre;apellido;nacionalidad;edad;posicion;media;potencial;club;pais;division
 
 Los clubes importados sustituyen a los inventados de su país, por orden de nivel, y las plantillas incompletas se rellenan con jugadores generados. Los jugadores sin club europeo juegan en ligas no simuladas y siguen disponibles para su selección. En la pantalla de inicio hay un botón para descargar la plantilla CSV.
 
+## Cómo se juega un partido
+
+Hay un solo motor (`js/engine.js`) para los partidos que ves, los tuyos simulados y los del resto del mundo.
+
+- **Posiciones:** los 22 jugadores tienen un sitio en un campo de 105 × 68 metros según su formación. Cada equipo se mueve como un bloque que sigue al balón: se abre al atacar, se junta al defender, marca y presiona.
+- **Decisiones:** quien lleva el balón valora pase, pase al hueco, centro, regate, conducción, tiro o despeje, según los compañeros y rivales que tiene alrededor. Sus atributos influyen en lo que ve, lo que elige y si le sale.
+- **Consecuencias:** las faltas, los córners, los fueras de juego, las pérdidas y los goles salen de esas acciones. En un tiro se calcula a qué punto de la portería va el balón y si el portero llega.
+- **Narración:** el motor anota cada acción y `js/narr.js` la cuenta. No añade nada que no haya pasado, y el resultado es el mismo con narración o sin ella.
+
+Las constantes del motor (`N.ENGK`) están ajustadas a las medias del fútbol real. Por partido, sumando los dos equipos: unos 2,7 goles, 25 tiros, 950 pases con un 80 % de acierto, 10 córners, 22 faltas y 4 fueras de juego.
+
+
 ## Estructura
 
 | Archivo | Contenido |
@@ -69,7 +81,9 @@ Los clubes importados sustituyen a los inventados de su país, por orden de nive
 | `js/data.js` | Países, selecciones, atributos, formaciones y tácticas |
 | `js/core.js` | Generación del mundo, jugadores, alineaciones y fuerza de los equipos |
 | `js/comps.js` | Calendario, ligas, copas, UEFA y torneos de selecciones |
-| `js/engine.js` | Motor de partido narrado y simulación rápida |
+| `js/engine.js` | Motor de partido, único para todos los partidos |
+| `js/narr.js` | Narración: convierte en frases las acciones del motor |
+| `js/pool.js`, `js/worker.js` | Reparto de los partidos entre los núcleos del procesador |
 | `js/season.js` | Avance diario, finanzas, mercado, junta y final de temporada |
 | `js/realclubs.js` | Clubes reales por país y división |
 | `js/real/*.js` | Base de jugadores reales |
