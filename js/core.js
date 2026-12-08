@@ -321,7 +321,29 @@
 
   // ---------- alineaciones ----------
   // Devuelve {xi:[{id, slot}], bench:[ids]}. Si el equipo tiene una alineación manual válida se respeta.
-  const SLOT_ORDER = ['POR', 'DC', 'DFC', 'MCD', 'LD', 'LI', 'MC', 'ED', 'EI', 'MCO'];
+  // Reparto óptimo de jugadores en puestos (algoritmo húngaro): maximiza la suma de val[puesto][jugador].
+  // Necesita al menos tantos jugadores como puestos; devuelve el jugador de cada puesto.
+  function assign(val) {
+    const n = val.length, m = val[0].length;
+    const u = new Array(n + 1).fill(0), v = new Array(m + 1).fill(0), row = new Array(m + 1).fill(0), way = new Array(m + 1).fill(0);
+    for (let i = 1; i <= n; i++) {
+      row[0] = i; let j0 = 0;
+      const min = new Array(m + 1).fill(Infinity), seen = new Array(m + 1).fill(false);
+      do {
+        seen[j0] = true; const i0 = row[j0]; let d = Infinity, j1 = 0;
+        for (let j = 1; j <= m; j++) if (!seen[j]) {
+          const c = -val[i0 - 1][j - 1] - u[i0] - v[j];
+          if (c < min[j]) { min[j] = c; way[j] = j0; }
+          if (min[j] < d) { d = min[j]; j1 = j; }
+        }
+        for (let j = 0; j <= m; j++) if (seen[j]) { u[row[j]] += d; v[j] -= d; } else min[j] -= d;
+        j0 = j1;
+      } while (row[j0]);
+      do { const j1 = way[j0]; row[j0] = row[j1]; j0 = j1; } while (j0);
+    }
+    const res = new Array(n); for (let j = 1; j <= m; j++) if (row[j]) res[row[j] - 1] = j - 1;
+    return res;
+  }
   N.available = (st, p) => !p.inj && !p.sus;
   N.pickXI = (st, tid, opt) => {
     const t = N.team(st, tid);
@@ -329,18 +351,20 @@
     const slots = N.FORMATIONS[form];
     const pool = N.squad(st, tid).filter(p => N.available(st, p));
     const rot = opt && opt.rotate;
-    const score = (p, slot) => N.ovrAt(p, slot) - (p.cond < 70 ? (75 - p.cond) * 0.5 : 0) * (rot ? 1.6 : 1);
+    // lejos de su sitio solo se juega si no hay nadie más adecuado
+    const score = (p, slot) => N.ovrAt(p, slot) - (N.posPen(p.pos, slot) >= 7 ? 5 : 0) - (p.cond < 70 ? (75 - p.cond) * 0.5 : 0) * (rot ? 1.6 : 1);
     const xi = new Array(11).fill(null), used = new Set();
     // alineación manual del usuario
     if (t.man && t.man.xi && t.man.form === form) {
       t.man.xi.forEach((id, i) => { const p = N.P(st, id); if (p && pool.includes(p) && !used.has(id)) { xi[i] = { id, slot: slots[i] }; used.add(id); } });
     }
-    const idx = slots.map((s, i) => i).sort((a, b) => SLOT_ORDER.indexOf(slots[a]) - SLOT_ORDER.indexOf(slots[b]));
-    for (const i of idx) {
-      if (xi[i]) continue;
-      let best = null, bs = -1e9;
-      for (const p of pool) { if (used.has(p.id)) continue; const s = score(p, slots[i]); if (s > bs) { bs = s; best = p; } }
-      if (best) { xi[i] = { id: best.id, slot: slots[i] }; used.add(best.id); }
+    const idx = slots.map((s, i) => i).filter(i => !xi[i]), free = pool.filter(p => !used.has(p.id));
+    if (idx.length && free.length) {
+      // si faltan jugadores se completa con huecos vacíos
+      const gap = new Array(Math.max(0, idx.length - free.length)).fill(-1000);
+      assign(idx.map(i => free.map(p => score(p, slots[i])).concat(gap))).forEach((j, k) => {
+        const p = free[j]; if (p) { xi[idx[k]] = { id: p.id, slot: slots[idx[k]] }; used.add(p.id); }
+      });
     }
     let bench = [];
     if (t.man && t.man.bench) bench = t.man.bench.filter(id => !used.has(id) && pool.some(p => p.id === id));

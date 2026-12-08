@@ -32,7 +32,7 @@
   const tx = (k, o) => R.pick(TX[k]).replace(/\{(\w)\}/g, (m, c) => o[c] ?? '');
 
   // ---------- preparación de un lado ----------
-  const MAXSUBS = 5;
+  const MAXSUBS = 5, PENSH = 0.08;
   function side(st, tid, f, userTac) {
     const t = N.team(st, tid);
     const L = N.pickXI(st, tid, { rotate: !N.isNat(tid) && tid !== st.user.club });
@@ -105,7 +105,8 @@
       this.st0.pos[0] += this.posH; this.st0.pos[1] += 1 - this.posH;
       let any = false;
       for (const i of [0, 1]) {
-        const rate = this.lam[i] / 90 / 0.105;
+        // los goles esperados se reparten entre todos los minutos, descuento incluido; PENSH es la parte que llega de penalti
+        const rate = this.lam[i] * (1 - PENSH) / (this.half <= 2 ? 90 + this.added[0] + this.added[1] : 90) / 0.105;
         if (R.f() < rate) { this.shot(i); any = true; }
       }
       // faltas, tarjetas, fueras de juego, lesiones
@@ -113,10 +114,11 @@
         if (R.f() < 0.13) {
           const p = this.pick(i, 'foul'); const q = this.pick(1 - i, 'any'); if (!p || !q) continue;
           this.st0.fou[i]++;
-          if (R.f() < 0.0045 * 90 / 12) { this.penalty(1 - i, q); any = true; continue; }
+          if (R.f() < 0.0105) { this.penalty(1 - i, q); any = true; continue; }
           const r = R.f();
-          if (r < 0.13) this.card(i, p, false);
-          else if (r < 0.137) this.card(i, p, true);
+          // quien ya tiene amarilla mide más las entradas
+          if (r < (this.yc[p] ? 0.058 : 0.13)) this.card(i, p, false);
+          else if (r > 0.997) this.card(i, p, true);
           else if (this.log && R.f() < 0.35) this.say(m, tx('foul', { p: this.nm(p), q: this.nm(q) }), 'foul', i);
           any = true;
         }
@@ -224,7 +226,7 @@
       S.on.splice(k, 1); S.red++; S.out.push(id);
       if (wasGk) { // entra el portero suplente por un jugador de campo
         const gk = S.bench.find(b => N.P(this.st, b).pos === 'POR');
-        if (gk && S.subs < MAXSUBS && S.on.length) { const off = S.on.filter(x => x.slot !== 'POR').sort((a, b) => N.P(this.st, a).ovr - N.P(this.st, b).ovr)[0]; this.doSub(i, off.id, gk, 'POR'); }
+        if (gk && S.subs < MAXSUBS && S.on.length) { const off = S.on.filter(x => x.slot !== 'POR').sort((a, b) => N.P(this.st, a.id).ovr - N.P(this.st, b.id).ovr)[0]; this.doSub(i, off.id, gk, 'POR'); }
         else if (S.on.length) S.on[0].slot = 'POR';
       }
       this.refresh();
