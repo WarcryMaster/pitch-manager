@@ -33,6 +33,8 @@
 
   // ---------- preparación de un lado ----------
   const MAXSUBS = 5, PENSH = 0.08;
+  // a quién se suele cambiar: más a los de ataque, poco a los centrales
+  const SUBW = { DFC: -5, LD: -1, LI: -1, MCD: 0, MC: 1, MCO: 3, ED: 4, EI: 4, DC: 3 };
   function side(st, tid, f, userTac) {
     const t = N.team(st, tid);
     const L = N.pickXI(st, tid, { rotate: !N.isNat(tid) && tid !== st.user.club });
@@ -53,6 +55,8 @@
       this.user = opt.user != null ? opt.user : -1; // lado del usuario (0 local, 1 visitante) o -1
       this.autoUser = opt.autoUser !== false;
       for (const S of this.S) for (const x of S.on) this.enter(x.id, 0);
+      // plan de cambios de cada banquillo: tres ventanas en la segunda parte, [minuto, cambios que lleva hechos al acabarla]
+      this.plan = this.S.map(() => { const n = R.f() < 0.15 ? 3 : R.f() < 0.5 ? 4 : 5; return [[R.int(54, 64), R.int(1, 2)], [R.int(66, 74), 3], [R.int(76, 86), n]]; });
       this.refresh();
       const nm = i => N.tname(st, this.S[i].tid);
       this.say(0, 'Arranca el partido entre ' + nm(0) + ' y ' + nm(1) + (f.neu ? ' en campo neutral.' : ' en el estadio de ' + nm(0) + '.'), 'info');
@@ -265,17 +269,24 @@
           const want = diff < 0 ? (m === 78 ? 'ata' : 'ofe') : diff > 0 && m === 78 ? 'cau' : S.t.tac ? S.t.tac.men : 'equ';
           if (want !== S.tac.men) { S.tac.men = want; if (this.log) this.say(m, N.tname(this.st, S.tid) + (want === 'ata' || want === 'ofe' ? ' se vuelca en ataque.' : ' da un paso atrás para proteger el resultado.'), 'info', i); this.refresh(); }
         }
-        if ((m === 58 || m === 68 || m === 77 || m === 85) && S.subs < MAXSUBS && S.bench.length) {
-          const tired = S.on.filter(x => x.slot !== 'POR').sort((a, b) => this.en[a.id] - this.en[b.id]);
-          const n = m === 58 ? 1 : m === 85 ? 1 : 2;
-          for (let j = 0; j < n && j < tired.length; j++) {
-            const x = tired[j]; if (this.en[x.id] > 0.72 && m < 80) continue;
-            const inn = this.bestFor(i, x.slot); if (inn == null) break;
-            if (N.P(this.st, inn).pos === 'POR') continue;
-            this.doSub(i, x.id, inn);
-          }
+        const w = this.plan[i][0];
+        if (w && this.half >= 2 && m >= w[0]) { this.plan[i].shift(); while (S.subs < w[1] && this.autoSub(i)); }
+      }
+    }
+    // hace el cambio más conveniente: cuentan el cansancio, la tarjeta, la nota y lo que se pierde o gana con el suplente
+    autoSub(i) {
+      const S = this.S[i]; let best = null, bs = -9;
+      for (const x of S.on) {
+        if (x.slot === 'POR' || this.mins[x.id][0] > 0) continue; // no se quita a quien acaba de entrar
+        const now = N.ovrAt(N.P(this.st, x.id), x.slot) * (0.72 + 0.28 * this.en[x.id]);
+        const why = (1 - this.en[x.id]) * 12 + (this.yc[x.id] ? 2.5 : 0) + clamp(6.3 - this.rt[x.id], -1.5, 1.5) * 2 + R.f() * 3 + SUBW[x.slot];
+        for (const id of S.bench) {
+          const p = N.P(this.st, id); if (p.pos === 'POR' || N.posPen(p.pos, x.slot) >= 9) continue;
+          const v = N.ovrAt(p, x.slot) * (0.72 + 0.28 * clamp((p.cond || 100) / 100, 0.5, 1)) - now + why;
+          if (v > bs) { bs = v; best = [x.id, id]; }
         }
       }
+      return !!best && this.doSub(i, best[0], best[1]);
     }
     finish() {
       if (this.over) return;
