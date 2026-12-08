@@ -410,9 +410,25 @@
   VIEWS.tactics = () => `<div class="head"><div><h1>Tácticas y alineación</h1><p>${esc(T(st.user.club).n)}</p></div></div>${tacticsPanel(st.user.club)}`;
 
   // ---------- partido en directo ----------
-  // resumen del partido: goles, tarjetas y cambios de cada equipo, con los locales a la izquierda
+  const who = (id, n) => P(id) ? `<a href="#" class="pl" data-a="player" data-id="${id}">${esc(n)}</a>` : esc(n);
+  // sucesos de un equipo dentro del marcador, lo más importante primero
+  function boardEvents(key, i) {
+    const ic = (c, t, lab) => `<span class="${c}" role="img" aria-label="${lab}" title="${lab}">${t}</span>`;
+    const rows = [
+      [['goal', 'pgoal'], e => `${ic('ball', '⚽', 'Gol')} <b>${who(e[3], e[4])}</b>${e[1] === 'pgoal' ? ' (p.)' : ''}${e[5] ? ` <i title="Asistencia">(${who(e[5], e[6])})</i>` : ''}`],
+      [['red', 'red2'], e => `${ic('cd r', '', e[1] === 'red2' ? 'Expulsado por doble amarilla' : 'Expulsado')} <b>${who(e[3], e[4])}</b>`],
+      [['pmiss'], e => `${ic('out', '✕', 'Penalti fallado')} ${who(e[3], e[4])} <i>penalti fallado</i>`],
+      [['yel'], e => `${ic('cd y', '', 'Amarilla')} ${who(e[3], e[4])}`],
+      [['inj'], e => `${ic('out', '✚', 'Lesión')} ${who(e[3], e[4])}`],
+      [['sub'], e => `${ic('in', '▲', 'Entra')} ${who(e[3], e[4])} ${ic('out', '▼', 'Sale')} <i>${who(e[5], e[6])}</i>`]
+    ];
+    return `<div class="bev e${i}" tabindex="0" role="region" aria-label="Sucesos de ${i ? 'visitante' : 'local'}">${rows.map(([ks, fmt]) => {
+      const l = key.filter(e => e[2] === i && ks.includes(e[1]));
+      return l.length ? `<div>${l.map(e => `<span class="be">${fmt(e)} <span class="min">${e[0]}'</span></span>`).join(' ')}</div>` : '';
+    }).join('')}</div>`;
+  }
+  // resumen de la ficha de un partido jugado: goles, tarjetas y cambios, con los locales a la izquierda
   function keyEvents(key, full) {
-    const who = (id, n) => P(id) ? `<a href="#" class="pl" data-a="player" data-id="${id}">${esc(n)}</a>` : esc(n);
     const rows = [
       ['Goles', ['goal', 'pgoal'], e => `<b>${who(e[3], e[4])}</b>${e[1] === 'pgoal' ? ' (penalti)' : ''}${e[5] ? ` <span class="mute">asist. ${who(e[5], e[6])}</span>` : ''}`, true],
       ['Penaltis fallados', ['pmiss'], e => who(e[3], e[4])],
@@ -444,11 +460,11 @@
     const lineup = i => { const s = g.S[i]; return `<table><tbody>${s.on.map(x => { const p = P(x.id); return `<tr><td><span class="pos">${x.slot}</span></td><td>${plink(p)}${g.yc[x.id] ? ' <span class="cd y" style="display:inline-block;width:8px;height:11px;border-radius:2px;background:#facc15"></span>' : ''}</td><td class="n">${energy(en[x.id])}</td><td class="n"><span class="rt ${rt[x.id] >= 7.2 ? 'hi' : rt[x.id] < 5.8 ? 'lo' : ''}">${N.clamp(rt[x.id], 3, 10).toFixed(1)}</span></td></tr>`; }).join('')}</tbody></table><p class="small mute">Banquillo: ${s.bench.map(id => esc(N.short(P(id)))).join(', ') || '—'} · Cambios ${s.subs}/5</p>`; };
     const ev = g.ev.filter(e => ui.feedAll || !MINOR[e.k]).reverse();
     return `<div class="board live" style="--h:${tcol(H.tid)};--a:${tcol(A.tid)}">
-        <div class="side"><div class="ab">${esc(N.tshort(st, H.tid))}</div><div class="nm">${esc(T(H.tid).n)}</div></div>
+        <div class="side h"><div class="ab">${esc(N.tshort(st, H.tid))}</div><div class="nm">${esc(T(H.tid).n)}</div></div>
         <div class="mid"><span class="small">${esc(compName(f.c))}</span><div class="sc">${g.sc[0]} - ${g.sc[1]}</div><b>${mm}</b>${g.ko && (g.ko.agg[0] || g.ko.agg[1]) ? `<div class="small">Global ${g.sc[0] + g.ko.agg[0]}-${g.sc[1] + g.ko.agg[1]}</div>` : ''}${g.pens ? `<div class="small">Penaltis ${g.pens.k[0]}-${g.pens.k[1]}</div>` : ''}</div>
-        <div class="side"><div class="ab">${esc(N.tshort(st, A.tid))}</div><div class="nm">${esc(T(A.tid).n)}</div></div></div>
+        <div class="side a"><div class="ab">${esc(N.tshort(st, A.tid))}</div><div class="nm">${esc(T(A.tid).n)}</div></div>
+        ${boardEvents(g.key, 0)}${boardEvents(g.key, 1)}</div>
       <div class="row" style="margin:12px 0">${g.over ? '<button class="btn or" data-a="finishlive">Terminar y continuar</button>' : sp.map(s => `<button class="btn sm ${ui.speed === s[0] && !live.paused ? 'pri' : ''}" data-a="speed" data-s="${s[0]}">${s[1]}</button>`).join('') + `<button class="btn sm ${live.paused ? 'pri' : ''}" data-a="pause">${live.paused ? 'Reanudar' : 'Pausa'}</button><button class="btn sm" data-a="tofinal">Ir al final</button>`}</div>
-      ${keyEvents(g.key, true)}
       <div class="grid2"><div>
         <div class="tabs"><button class="${ui.tab === 'feed' ? 'on' : ''}" data-a="tab" data-t="feed">Narración</button><button class="${ui.tab === 'stats' ? 'on' : ''}" data-a="tab" data-t="stats">Estadísticas</button><button class="${ui.tab === 'line' ? 'on' : ''}" data-a="tab" data-t="line">Alineaciones</button></div>
         ${ui.tab === 'feed' ? `<div class="row feedsel" role="group" aria-label="Qué se narra"><button class="btn sm ${ui.feedAll ? 'pri' : ''}" data-a="feedall" data-v="1">Todas las jugadas</button><button class="btn sm ${ui.feedAll ? '' : 'pri'}" data-a="feedall" data-v="">Solo lo importante</button></div><div class="feed" id="feed">${ev.map(e => `<div class="ev ${e.k} ${e.s === me ? 'mine' : ''}"><span class="c">${e.l}'</span><span class="s">${e.sc[0]}-${e.sc[1]}</span><span class="x">${e.k === 'yel' ? '<span class="cd y"></span>' : e.k === 'red' ? '<span class="cd r"></span>' : ''}${esc(e.t)}</span></div>`).join('')}</div>` :
@@ -476,7 +492,7 @@
     renderMatchOnly();
     if (!g.over) ui.timer = setTimeout(tick, ui.speed);
   }
-  function renderMatchOnly() { const m = $('#page'); if (!m || st.view !== 'match') return; const fs = $('#feed') ? $('#feed').scrollTop : 0; m.innerHTML = VIEWS.match(); const f = $('#feed'); if (f) f.scrollTop = fs; }
+  function renderMatchOnly() { const m = $('#page'); if (!m || st.view !== 'match') return; const K = ['#feed', '.bev.e0', '.bev.e1'], at = K.map(s => $(s) ? $(s).scrollTop : 0); m.innerHTML = VIEWS.match(); K.forEach((s, i) => { if ($(s)) $(s).scrollTop = at[i]; }); }
   function startLive(f) {
     closeModal();
     const side = uTids().includes(f.h) ? 0 : 1;
