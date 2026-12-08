@@ -22,7 +22,12 @@
   const D = (d, y) => N.dateShort(y ?? st.season, d);
   const DW = (d, y) => N.dateStr(y ?? st.season, d, true);
   const BASEN = { FRIENDLY: 'Amistoso', WC: 'Mundial', EURO: 'Eurocopa', COPA: 'Copa América', AFCON: 'Copa África', ASIA: 'Copa de Asia', GOLD: 'Copa Oro', OFC: 'Copa de Oceanía', NLA: 'Liga de Naciones A', NLB: 'Liga de Naciones B', NLC: 'Liga de Naciones C', NLD: 'Liga de Naciones D', UCL: 'Liga de Campeones', UEL: 'Liga Europa', UECL: 'Liga Conferencia', USC: 'Supercopa de Europa' };
-  const compName = id => st.comps[id] ? st.comps[id].n : BASEN[id] || (/^[LC]-/.test(id) ? (id[0] === 'C' ? 'Copa de ' + N.natName(id.slice(2)) : N.natName(id.slice(2, 5)) + ' ' + id.slice(-1) + 'ª') : id);
+  // temporada que se consulta en Competiciones y Torneos: la actual o una pasada (ui.hy)
+  const cx = () => ui.hy == null ? st : N.pastSeason(st, ui.hy);
+  const seasonSel = () => { const l = N.pastSeasons(st); return l.length ? sel('hy', ui.hy ?? '', [['', SL(st.season) + ' (actual)']].concat(l.map(y => [y, SL(y)])), 'aria-label="Temporada"') : ''; };
+  const champCard = C => C.champ == null ? '' : `<div class="card"><h3>Campeón</h3><p style="font:700 24px 'Barlow Condensed',sans-serif">🏆 ${tfull(C.champ)}</p>${C.sub != null ? `<p class="small">Subcampeón: ${tfull(C.sub)}</p>` : ''}</div>`;
+  const PARTIAL = '<p class="small mute">Esta temporada terminó antes de que el juego guardara los resultados, así que solo constan los puestos, los campeones y los goleadores.</p>';
+  const compName = id => st.comps[id] ? st.comps[id].n : ui.hy != null && (cx().comps[id] || {}).n ? cx().comps[id].n : BASEN[id] || (/^[LC]-/.test(id) ? (id[0] === 'C' ? 'Copa de ' + N.natName(id.slice(2)) : N.natName(id.slice(2, 5)) + ' ' + id.slice(-1) + 'ª') : id);
   const fxRes = f => !f.r ? '' : f.r[0] + '-' + f.r[1] + (f.pen ? ` <span class="mute small">(pen. ${f.pen[0]}-${f.pen[1]})</span>` : f.et ? ' <span class="mute small">(pró.)</span>' : '');
   const uTids = () => N.userTids(st);
   const isMe = tid => uTids().includes(tid);
@@ -86,7 +91,7 @@
   function upsertMeta(m) { ui.saves = (ui.saves || []).filter(x => x.id !== m.id); ui.saves.unshift(m); }
   async function refreshSaves() { try { ui.saves = await S.list(); } catch (e) { ui.saves = ui.saves || []; } }
   function useState(s) {
-    st = s;
+    st = s; ui.hy = null;
     for (const p of st.players) { if (p.cond == null) p.cond = 100; if (p.inj == null) p.inj = 0; if (p.sus == null) p.sus = 0; p.s = Object.assign(N.emptyStats(), p.s); }
     st.retired = st.retired || {}; st.history.scorers = st.history.scorers || {};
     N.buildIndex(st); N.indexFx(st);
@@ -177,6 +182,7 @@
     const prevMain = $('#main'); const keep = prevMain && ui.lastView === st.view ? prevMain.scrollTop : 0;
     if (!viewOk(st.view)) st.view = 'home';
     const cur = groupOf(st.view); if (cur) ui.groupLast[cur.id] = st.view;
+    if (!cur || cur.id !== 'comp' && cur.id !== 'nat') ui.hy = null; // al salir de esas secciones se vuelve a la temporada actual
     const unread = st.inbox.filter(m => !m.read).length;
     const bids = st.inbox.filter(m => m.k === 'bid' && m.open).length;
     const badge = { home: unread ? `<span class="cnt">${unread}</span>` : '', match: live && !live.game.over ? '<span class="live-dot"></span>' : '', market: bids ? `<span class="cnt" title="Ofertas por tus jugadores">${bids}</span>` : '' };
@@ -321,10 +327,10 @@
   function fxRow(f, me, noComp) {
     const sideMe = me != null ? (f.h === me ? 'h' : f.a === me ? 'a' : '') : '';
     const res = f.r ? (sideMe ? ((sideMe === 'h' ? f.r[0] - f.r[1] : f.r[1] - f.r[0]) > 0 || (f.win === me) ? '<span class="w">V</span> ' : (f.r[0] === f.r[1] && !f.win) ? '<span class="mute">E</span> ' : '<span class="l">D</span> ') : '') + fxRes(f) : '<span class="mute">—</span>';
-    const bi = st.boxes.findIndex(b => b.id === f.id);
+    const bi = st.boxes.findIndex(b => f.id != null ? b.id === f.id : b.y === f.y && b.d === f.d && b.h === f.h && b.a === f.a);
     return `<tr class="${bi >= 0 ? 'click' : ''} ${f.d === st.day && f.y === st.season ? 'me' : ''}" ${bi >= 0 ? `data-a="box" data-i="${bi}"` : ''}><td class="nw">${D(f.d, f.y)}</td>${noComp ? '' : `<td class="hide-s small">${esc(compName(f.c))}${f.md ? ' · J' + f.md : ''}${f.tie ? ' · ' + esc(stageLab(f)) : ''}</td>`}<td class="nw">${tfull(f.h)}</td><td class="n nw">${res}</td><td class="nw">${tfull(f.a)}</td></tr>`;
   }
-  const stageLab = f => { const c = st.comps[f.c]; if (!c || !f.tie) return ''; const s = c.st[f.tie[0]]; return s.lab + (f.tie[2] === 1 ? ' (ida)' : f.tie[2] === 2 ? ' (vuelta)' : ''); };
+  const stageLab = f => { const c = cx().comps[f.c] || st.comps[f.c]; if (!c || !f.tie) return ''; const s = c.st[f.tie[0]]; return s.lab + (f.tie[2] === 1 ? ' (ida)' : f.tie[2] === 2 ? ' (vuelta)' : ''); };
   function tableHtml(tab, teams, opts = {}) {
     const ord = N.sortTab(st, tab, teams);
     return `<div class="scroll"><table><thead><tr><th>#</th><th>Equipo</th><th class="n">PJ</th><th class="n">G</th><th class="n">E</th><th class="n">P</th><th class="n hide-s">GF</th><th class="n hide-s">GC</th><th class="n">DG</th><th class="n">Pts</th>${opts.form ? '<th class="hide-s">Forma</th>' : ''}</tr></thead><tbody>
@@ -332,7 +338,9 @@
     </tbody></table></div>`;
   }
   function tieHtml(comp, tie) {
-    const legs = tie.f.map(id => st.fxById[id]).filter(Boolean);
+    // los torneos de selecciones duran más de una temporada: sus partidos anteriores están en el archivo
+    const find = id => { let f = cx().fxById[id]; if (!f && comp.nat) for (const y of N.pastSeasons(st)) if (y >= comp.y && (f = N.pastSeason(st, y).fxById[id])) break; return f; };
+    const legs = tie.f.map(find).filter(Boolean);
     const agg = [0, 0]; let played = 0, pen = null, et = 0;
     for (const f of legs) if (f.r) { played++; agg[0] += f.h === tie.a ? f.r[0] : f.r[1]; agg[1] += f.h === tie.a ? f.r[1] : f.r[0]; if (f.pen) pen = f.h === tie.a ? f.pen : [f.pen[1], f.pen[0]]; if (f.et) et = 1; }
     const cls = t => tie.w == null ? '' : tie.w === t ? 'won' : 'lost';
@@ -523,20 +531,21 @@
     const opts = []; if (st.user.club >= 0) opts.push(['club', T(st.user.club).n]); if (st.user.nat) opts.push(['nat', N.natName(st.user.nat)]);
     if (!opts.some(o => o[0] === ui.schedT)) ui.schedT = opts[0][0];
     const me = ui.schedT === 'nat' ? st.user.natId : st.user.club;
-    const list = st.fx.filter(f => f.h === me || f.a === me).sort((a, b) => a.d - b.d);
-    const fut = st.ifx.filter(f => f.h === me || f.a === me).sort((a, b) => a.y - b.y || a.d - b.d).slice(0, 10);
-    return `<div class="head"><div><h1>Calendario</h1><p>${list.length} partidos esta temporada</p></div>${opts.length > 1 ? `<div class="seg">${opts.map(o => `<button class="${ui.schedT === o[0] ? 'on' : ''}" data-a="schedt" data-t="${o[0]}">${esc(o[1])}</button>`).join('')}</div>` : ''}</div>
-      <div class="card"><div class="scroll"><table><thead><tr><th>Fecha</th><th class="hide-s">Competición</th><th>Local</th><th class="n">Resultado</th><th>Visitante</th></tr></thead><tbody>${list.map(f => fxRow(f, me)).join('') || '<tr><td colspan="5" class="mute">Sin partidos programados todavía (los sorteos de copas y eliminatorias añaden partidos más adelante).</td></tr>'}</tbody></table></div></div>
+    const X = cx(), list = X.fx.filter(f => f.h === me || f.a === me).sort((a, b) => a.d - b.d);
+    const fut = X.old ? [] : st.ifx.filter(f => f.h === me || f.a === me).sort((a, b) => a.y - b.y || a.d - b.d).slice(0, 10);
+    return `<div class="head"><div><h1>Calendario</h1><p>${list.length} partidos en la temporada ${SL(X.season)}</p></div><div class="row">${seasonSel()}${opts.length > 1 ? `<div class="seg">${opts.map(o => `<button class="${ui.schedT === o[0] ? 'on' : ''}" data-a="schedt" data-t="${o[0]}">${esc(o[1])}</button>`).join('')}</div>` : ''}</div></div>
+      ${X.partial ? PARTIAL : ''}<div class="card"><div class="scroll"><table><thead><tr><th>Fecha</th><th class="hide-s">Competición</th><th>Local</th><th class="n">Resultado</th><th>Visitante</th></tr></thead><tbody>${list.map(f => fxRow(f, me)).join('') || (X.old ? '<tr><td colspan="5" class="mute">No hay partidos guardados de esa temporada.</td></tr>' : '<tr><td colspan="5" class="mute">Sin partidos programados todavía (los sorteos de copas y eliminatorias añaden partidos más adelante).</td></tr>')}</tbody></table></div></div>
       ${fut.length ? `<div class="card"><h3>Próximas temporadas</h3><table><tbody>${fut.map(f => `<tr><td class="nw">${D(f.d, f.y)} ${f.y > st.season ? (f.y + 1) : ''}</td><td class="small">${esc(compName(f.c))}</td><td>${tfull(f.h)}</td><td>${tfull(f.a)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   };
 
   // ---------- ligas ----------
   function zoneFn(c, div) {
     const ctry = st.countries.find(x => x.c === c);
-    const L = st.comps['L-' + c + '-' + div];
+    const L = cx().comps['L-' + c + '-' + div];
     const n = L.teams.length, k = n >= 18 ? 3 : n >= 12 ? 2 : 1;
     if (div === 2) return i => i < k ? 'z-up' : i >= n - 0 ? '' : '';
-    const rank = N.uefaRank(st).indexOf(ctry) + 1;
+    const rank = ui.hy != null ? cx().rk[c] : N.uefaRank(st).indexOf(ctry) + 1;
+    if (!rank) return i => i >= n - k ? 'z-down' : '';
     const [top, , rest] = N.SLOTS(rank);
     const z = [];
     for (let j = 0; j < top.length; j += 2) z.push(top[j]);
@@ -546,56 +555,65 @@
   VIEWS.league = () => {
     const uc = st.clubs[st.user.club];
     if (!ui.lgC) { ui.lgC = uc ? uc.c : 'ESP'; ui.lgD = uc ? uc.div : 1; }
-    const ctry = st.countries.find(c => c.c === ui.lgC); const L = st.comps['L-' + ui.lgC + '-' + ui.lgD];
-    const fx = st.fx.filter(f => f.c === L.id);
+    const ctry = st.countries.find(c => c.c === ui.lgC); const X = cx(), L = X.comps['L-' + ui.lgC + '-' + ui.lgD];
+    const pick = `<div class="row">${seasonSel()}${sel('lgc', ui.lgC, ctryOpts(), 'aria-label="País"')}<div class="seg"><button class="${ui.lgD === 1 ? 'on' : ''}" data-a="lgd" data-d="1">${esc(ctry.n1)}</button><button class="${ui.lgD === 2 ? 'on' : ''}" data-a="lgd" data-d="2">${esc(ctry.n2)}</button></div></div>`;
+    if (!L || !L.tab) return `<div class="head"><div><h1>${esc(L ? L.n : ctry.n)}</h1><p>${esc(ctry.n)} · ${ui.lgD}ª división · temporada ${SL(X.season)}</p></div>${pick}</div>${PARTIAL}${L ? `<div class="grid2"><div class="card"><h3>Clasificación final</h3><table><tbody>${L.teams.map((t, i) => `<tr class="${zoneFn(ui.lgC, ui.lgD)(i)} ${isMe(t) ? 'me' : ''}"><td class="n">${i + 1}</td><td>${tfull(t)}</td></tr>`).join('')}</tbody></table></div>${leadCard('Goles', L.s.g)}</div>` : ''}`;
+    const fx = X.fx.filter(f => f.c === L.id);
     const played = fx.filter(f => f.r).reduce((m, f) => Math.max(m, f.md), 0);
     const md = ui.lgMd && ui.lgMd <= L.K ? ui.lgMd : Math.max(1, played || 1);
     const rfx = fx.filter(f => f.md === md);
-    return `<div class="head"><div><h1>${esc(L.n)}</h1><p>${esc(ctry.n)} · ${ui.lgD}ª división · ${L.teams.length} equipos · ${L.K} jornadas</p></div>
-      <div class="row">${sel('lgc', ui.lgC, ctryOpts(), 'aria-label="País"')}<div class="seg"><button class="${ui.lgD === 1 ? 'on' : ''}" data-a="lgd" data-d="1">${esc(ctry.n1)}</button><button class="${ui.lgD === 2 ? 'on' : ''}" data-a="lgd" data-d="2">${esc(ctry.n2)}</button></div></div></div>
-      <div class="grid2"><div class="card"><h3>Clasificación</h3>${tableHtml(L.tab, L.teams, { zone: zoneFn(ui.lgC, ui.lgD), form: true })}
+    return `<div class="head"><div><h1>${esc(L.n)}</h1><p>${esc(ctry.n)} · ${ui.lgD}ª división · ${L.teams.length} equipos · ${L.K} jornadas · temporada ${SL(X.season)}</p></div>
+      ${pick}</div>
+      <div class="grid2"><div class="card"><h3>Clasificación${X.old ? ' final' : ''}</h3>${tableHtml(L.tab, L.teams, { zone: zoneFn(ui.lgC, ui.lgD), form: !X.old })}
         <div class="zl">${ui.lgD === 1 ? '<span><i style="background:#3b82f6"></i>Liga de Campeones</span><span><i style="background:#f59e0b"></i>Liga Europa</span><span><i style="background:#22c55e"></i>Liga Conferencia</span><span><i style="background:var(--loss)"></i>Descenso</span>' : '<span><i style="background:var(--win)"></i>Ascenso</span>'}<span>Las plazas europeas dependen del ranking UEFA del país y del campeón de copa.</span></div></div>
       <div class="card"><div class="spread"><h3>Jornada ${md}</h3><div class="row"><button class="btn sm" data-a="lgmd" data-m="${Math.max(1, md - 1)}">‹</button>${sel('lgmdsel', md, Array.from({ length: L.K }, (_, i) => [i + 1, 'Jornada ' + (i + 1)]))}<button class="btn sm" data-a="lgmd" data-m="${Math.min(L.K, md + 1)}">›</button></div></div>
-        <table><tbody>${rfx.map(f => fxRow(f, null, true)).join('')}</tbody></table></div></div>`;
+        <div class="scroll"><table><tbody>${rfx.map(f => fxRow(f, null, true)).join('')}</tbody></table></div></div></div>`;
   };
   VIEWS.cups = () => {
     const uc = st.clubs[st.user.club];
     if (!ui.cupC) ui.cupC = uc ? uc.c : 'ESP';
-    const C = st.comps['C-' + ui.cupC];
+    const X = cx(), C = X.comps['C-' + ui.cupC];
+    if (X.old) return `<div class="head"><div><h1>${esc(compName('C-' + ui.cupC))}</h1><p>Temporada ${SL(X.season)}</p></div><div class="row">${seasonSel()}${sel('cupc', ui.cupC, ctryOpts(), 'aria-label="País"')}</div></div>${X.partial ? PARTIAL : ''}${C ? champCard(C) + C.st.slice().reverse().map(S => stageHtml(C, S)).join('') : '<div class="card"><p class="mute">Sin datos de esa temporada.</p></div>'}`;
     const H = (st.history.comps[C.id] || [])[0];
-    return `<div class="head"><div><h1>${esc(C.n)}</h1><p>${C.alive.length} equipos de 1ª y 2ª división · eliminatorias a partido único${H ? ' · Último campeón: ' + esc(T(H.w).n) + ' (' + SL(H.s) + ')' : ''}</p></div>${sel('cupc', ui.cupC, ctryOpts(), 'aria-label="País"')}</div>
-      ${C.champ != null ? `<div class="card"><h3>Campeón</h3><p style="font:700 24px 'Barlow Condensed',sans-serif">🏆 ${tfull(C.champ)}</p></div>` : ''}
+    return `<div class="head"><div><h1>${esc(C.n)}</h1><p>${C.alive.length} equipos de 1ª y 2ª división · eliminatorias a partido único${H ? ' · Último campeón: ' + esc(T(H.w).n) + ' (' + SL(H.s) + ')' : ''}</p></div><div class="row">${seasonSel()}${sel('cupc', ui.cupC, ctryOpts(), 'aria-label="País"')}</div></div>
+      ${champCard(C)}
       ${C.st.slice().reverse().map(S => stageHtml(C, S)).join('') || `<div class="card"><p class="mute">El sorteo de la primera ronda se celebra el ${esc(DW(C.st[0].d[0] - 6))}.</p></div>`}`;
   };
   VIEWS.europe = () => {
     const ids = ['UCL', 'UEL', 'UECL', 'USC'];
-    const C = st.comps[ui.euro];
-    let html = `<div class="head"><div><h1>${esc(C ? C.n : '')}</h1><p>Competiciones UEFA de clubes · temporada ${SL(st.season)}</p></div><div class="seg">${ids.map(id => `<button class="${ui.euro === id ? 'on' : ''}" data-a="euro" data-e="${id}">${esc(st.comps[id] ? st.comps[id].n : id)}</button>`).join('')}</div></div>`;
-    if (!C) return html + '<div class="card"><p class="mute">Se sortea a principios de agosto.</p></div>';
-    if (C.champ != null) html += `<div class="card"><h3>Campeón</h3><p style="font:700 24px 'Barlow Condensed',sans-serif">🏆 ${tfull(C.champ)}</p></div>`;
+    const X = cx(), C = X.comps[ui.euro];
+    let html = `<div class="head"><div><h1>${esc(BASEN[ui.euro])}</h1><p>Competiciones UEFA de clubes · temporada ${SL(X.season)}</p></div><div class="row">${seasonSel()}<div class="seg">${ids.map(id => `<button class="${ui.euro === id ? 'on' : ''}" data-a="euro" data-e="${id}">${esc(BASEN[id])}</button>`).join('')}</div></div></div>`;
+    if (!C) return html + `<div class="card"><p class="mute">${X.old ? 'Sin datos de esa temporada.' : 'Se sortea a principios de agosto.'}</p></div>`;
+    if (X.partial) html += PARTIAL;
+    html += champCard(C);
+    if (C.type === 'past') return html;
     if (C.type === 'super') return html + C.st.map(S => stageHtml(C, S)).join('');
     const ko = C.st.slice(4).reverse().map(S => stageHtml(C, S)).join('');
     html += ko;
     if (C.lp) {
-      const lpfx = st.fx.filter(f => f.c === C.id && f.lp);
+      const lpfx = X.fx.filter(f => f.c === C.id && f.lp);
       const nmd = Math.max(0, ...lpfx.filter(f => f.r).map(f => f.lp));
       html += `<div class="grid2"><div class="card"><h3>Fase de liga · ${C.lp.teams.length} equipos</h3>${tableHtml(C.lp.tab, C.lp.teams, { zone: i => i < 8 ? 'z-up' : i < 24 ? 'z-ko' : '' })}<div class="zl"><span><i style="background:var(--win)"></i>Octavos de final</span><span><i style="background:#a78bfa"></i>Play-off de eliminatorias</span></div></div>
         <div class="card"><h3>Jornada ${Math.max(1, nmd)} de la fase de liga</h3><table><tbody>${lpfx.filter(f => f.lp === Math.max(1, nmd)).map(f => fxRow(f, null, true)).join('')}</tbody></table></div></div>`;
-    } else {
+    } else if (!X.old) {
       const ent = C.ent; html += `<div class="card"><h3>Participantes ya clasificados para la fase de liga</h3><p class="small">${(ent.lp || []).map(t => tl(t)).join(', ') || '<span class="mute">Se asignan el 2 de julio.</span>'}</p></div>`;
     }
     html += C.st.slice(0, 4).reverse().map(S => stageHtml(C, S)).join('');
     return html;
   };
+  // lista de goleadores o asistentes de una temporada pasada: [id, equipo, cuántos, nombre]
+  const leadCard = (lab, l) => `<div class="card"><h3>${lab}</h3><div class="scroll"><table><tbody>${l.map(([id, t, n, name], i) => `<tr><td class="n">${i + 1}</td><td>${PX(id) ? plink(PX(id)) : esc(name)}</td><td>${cb(t)} <span class="hide-s">${esc(N.tname(st, t))}</span></td><td class="n"><b>${n}</b></td></tr>`).join('') || '<tr><td class="mute">Sin datos.</td></tr>'}</tbody></table></div></div>`;
   // goleadores a partir de los partidos de la temporada
   VIEWS.stats = () => {
     const uc = st.clubs[st.user.club];
     if (!ui.statC) ui.statC = uc ? 'L-' + uc.c + '-' + uc.div : 'L-ESP-1';
-    const opts = [['UCL', 'Liga de Campeones'], ['UEL', 'Liga Europa'], ['UECL', 'Liga Conferencia']].concat(N.uefaRank(st).flatMap(c => [['L-' + c.c + '-1', c.n + ' · ' + c.n1], ['L-' + c.c + '-2', c.n + ' · ' + c.n2]]));
+    const opts = [['UCL', 'Liga de Campeones'], ['UEL', 'Liga Europa'], ['UECL', 'Liga Conferencia']].concat(N.uefaRank(st).flatMap(c => [['L-' + c.c + '-1', c.n + ' · ' + c.n1], ['L-' + c.c + '-2', c.n + ' · ' + c.n2], ['C-' + c.c, 'Copa de ' + c.n]]));
+    const X = cx(), head = `<div class="head"><div><h1>Goleadores</h1><p>${esc(compName(ui.statC))} · ${SL(X.season)}</p></div><div class="row">${seasonSel()}${sel('statc', ui.statC, opts, 'aria-label="Competición"')}</div></div>`;
+    if (X.old) { const s = (X.comps[ui.statC] || {}).s || { g: [], a: [] }; return head + (X.partial ? PARTIAL : '') + `<div class="grid2">${leadCard('Goles', s.g)}${X.partial ? '' : leadCard('Asistencias', s.a)}</div>`; }
     const g = {}, a = {}, team = {};
     for (const f of st.fx) if (f.c === ui.statC && f.g) for (const [m, s, sid, aid] of f.g) { g[sid] = (g[sid] || 0) + 1; team[sid] = s ? f.a : f.h; if (aid) { a[aid] = (a[aid] || 0) + 1; team[aid] = s ? f.a : f.h; } }
     const list = (o, lab) => `<div class="card"><h3>${lab}</h3><table><tbody>${Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, 25).map(([id, n], i) => { const p = P(+id); return `<tr><td class="n">${i + 1}</td><td>${p ? plink(p) : '<span class="mute">Retirado</span>'}</td><td class="nw">${cb(team[id])} <span class="hide-s">${esc(N.tname(st, team[id]))}</span></td><td class="n"><b>${n}</b></td></tr>`; }).join('') || '<tr><td class="mute">Sin datos todavía.</td></tr>'}</tbody></table></div>`;
-    return `<div class="head"><div><h1>Goleadores</h1><p>${esc(compName(ui.statC))} · ${SL(st.season)}</p></div>${sel('statc', ui.statC, opts)}</div><div class="grid2">${list(g, 'Goles')}${list(a, 'Asistencias')}</div>`;
+    return head + `<div class="grid2">${list(g, 'Goles')}${list(a, 'Asistencias')}</div>`;
   };
 
   // ---------- selecciones ----------
@@ -613,16 +631,16 @@
   const natTable = (n, list, called) => `<div class="scroll"><table><thead><tr><th>Jugador</th><th>Pos</th><th class="n">Edad</th><th class="n">Media</th><th>Club</th><th class="n hide-s">Internac.</th><th></th></tr></thead><tbody>${list.sort((a, b) => N.POS.indexOf(a.pos) - N.POS.indexOf(b.pos) || b.ovr - a.ovr).map(p => `<tr><td>${plink(p)} ${p.inj ? '<span class="tag inj">Lesión</span>' : ''}</td><td>${p.pos}</td><td class="n">${p.age}</td><td class="n">${ovrB(p.ovr)}</td><td class="nw">${clubOf(p)}</td><td class="n hide-s">${p.ni[0]} (${p.ni[1]} g)</td><td>${called ? `<button class="btn sm" data-a="uncall" data-id="${p.id}">Quitar</button>` : `<button class="btn sm or" data-a="call" data-id="${p.id}" ${n.call.length >= 26 ? 'disabled' : ''}>Convocar</button>`}</td></tr>`).join('')}</tbody></table></div>`;
   const clubOf = p => p.tid >= 0 ? tfull(p.tid) : p.tid === -1 ? '<span class="mute">Libre</span>' : `<span class="mute">${esc(p.cl || 'Liga de ' + N.natName(p.nat))}</span>`;
   VIEWS.natcomp = () => {
-    const list = Object.values(st.comps).filter(c => c.nat).sort((a, b) => (b.y || 0) - (a.y || 0) || a.n.localeCompare(b.n));
-    if (!ui.ncomp || !st.comps[ui.ncomp]) { const mine = list.find(c => c.teams && c.teams.includes(st.user.natId)); ui.ncomp = (mine || list[0] || {}).id; }
-    const C = st.comps[ui.ncomp];
-    let html = `<div class="head"><div><h1>Torneos de selecciones</h1><p>${list.length} competiciones activas o recientes</p></div>${sel('ncomp', ui.ncomp || '', list.map(c => [c.id, c.n]))}</div>`;
-    if (!C) return html + '<div class="card"><p class="mute">Todavía no hay competiciones en marcha.</p></div>';
-    if (C.champ != null) html += `<div class="card"><h3>Campeón</h3><p style="font:700 24px 'Barlow Condensed',sans-serif">🏆 ${tfull(C.champ)}</p></div>`;
+    const X = cx(), list = Object.values(X.comps).filter(c => c.nat || X.partial && N.isNat(c.champ)).map(c => c.n ? c : { ...c, n: compName(c.id) }).sort((a, b) => (b.y || 0) - (a.y || 0) || a.n.localeCompare(b.n));
+    if (!list.some(c => c.id === ui.ncomp)) { const mine = list.find(c => c.teams && c.teams.includes(st.user.natId)); ui.ncomp = (mine || list[0] || {}).id; }
+    const C = list.find(c => c.id === ui.ncomp);
+    let html = `<div class="head"><div><h1>Torneos de selecciones</h1><p>${X.old ? 'Temporada ' + SL(X.season) : list.length + ' competiciones activas o recientes'}</p></div><div class="row">${seasonSel()}${list.length ? sel('ncomp', ui.ncomp || '', list.map(c => [c.id, c.n]), 'aria-label="Torneo"') : ''}</div></div>${X.partial ? PARTIAL : ''}`;
+    if (!C) return html + `<div class="card"><p class="mute">${X.old ? 'Sin datos de esa temporada.' : 'Todavía no hay competiciones en marcha.'}</p></div>`;
+    html += champCard(C);
     if (C.out && C.out.length) html += `<div class="card"><h3>Clasificados</h3><p class="small">${C.out.map(t => tfull(t)).join(' · ')}</p></div>`;
     html += C.st.slice().reverse().filter(S => S.lab !== 'Ronda previa').map(S => stageHtml(C, S)).join('');
     if (C.groups) {
-      html += `<div class="grid3">${C.groups.map((g, gi) => { const next = (st.fx.concat(st.ifx)).filter(f => f.c === C.id && f.grp === gi && !f.r).sort((a, b) => a.y - b.y || a.d - b.d).slice(0, 2); return `<div class="card"><h3>${esc(g.n)}</h3>${tableHtml(g.tab, g.t)}${next.length ? `<p class="small mute">Próximos: ${next.map(f => esc(N.tshort(st, f.h) + '-' + N.tshort(st, f.a)) + ' (' + D(f.d, f.y) + ')').join(', ')}</p>` : ''}</div>`; }).join('')}</div>`;
+      html += `<div class="grid3">${C.groups.map((g, gi) => { const next = X.old ? [] : (st.fx.concat(st.ifx)).filter(f => f.c === C.id && f.grp === gi && !f.r).sort((a, b) => a.y - b.y || a.d - b.d).slice(0, 2); return `<div class="card"><h3>${esc(g.n)}</h3>${tableHtml(g.tab, g.t)}${next.length ? `<p class="small mute">Próximos: ${next.map(f => esc(N.tshort(st, f.h) + '-' + N.tshort(st, f.a)) + ' (' + D(f.d, f.y) + ')').join(', ')}</p>` : ''}</div>`; }).join('')}</div>`;
     }
     const pre = C.st.find(S => S.lab === 'Ronda previa'); if (pre) html += stageHtml(C, pre);
     return html;
@@ -707,7 +725,7 @@
     return `<div class="head"><div><h1>${cb(c.id)} ${esc(c.n)}</h1><p>${esc(ctry.n)} · ${esc(c.div === 1 ? ctry.n1 : ctry.n2)} · nivel ${c.lvl.toFixed(1)} · prestigio ${c.rep}</p></div>
       <div class="row">${sel('clubc', c.c, ctryOpts())}${sel('clubsel', c.id, clubs.map(x => [x.id, x.n]))}</div></div>
       <div class="grid2"><div class="card"><h3>Ficha</h3><dl class="kv"><dt>Estadio</dt><dd>${c.stad.toLocaleString('es-ES')}</dd><dt>Saldo</dt><dd>${M(c.bal)}</dd><dt>Formación</dt><dd>${esc(c.form)}</dd><dt>Coef. UEFA</dt><dd>${N.clubCoef(c).toFixed(1)}</dd></dl></div>
-      <div class="card"><h3>Palmarés e historial</h3><p class="small">${titles.length ? titles.map(t => esc(compName(t[0]) || t[0]) + ' ' + SL(t[1])).join(' · ') : '<span class="mute">Sin títulos en esta partida.</span>'}</p><p class="small mute">${(c.hist || []).slice(0, 8).map(h => SL(h[0]) + ': ' + h[2] + 'º en ' + h[1] + 'ª').join(' · ')}</p></div></div>
+      <div class="card"><h3>Palmarés e historial</h3><p class="small">${titles.length ? titles.map(t => esc(compName(t[0]) || t[0]) + ' ' + SL(t[1])).join(' · ') : '<span class="mute">Sin títulos en esta partida.</span>'}</p><p class="small mute">${(c.hist || []).slice(0, 8).map(h => `<a href="#" class="tl" data-a="topast" data-c="L-${c.c}-${h[1]}" data-y="${h[0]}">${SL(h[0])}</a>: ${h[2]}º en ${h[1]}ª`).join(' · ')}</p></div></div>
       <div class="card"><h3>Plantilla</h3>${rosterTable(c.id)}</div>${clubRecords(c.id)}`;
   };
   VIEWS.natview = () => {
@@ -730,7 +748,7 @@
       .concat(N.uefaRank(st).flatMap(c => [['L-' + c.c + '-1', c.n + ' · ' + c.n1], ['C-' + c.c, 'Copa de ' + c.n]]));
     const list = H[ui.histC] || [];
     return `<div class="head"><div><h1>Palmarés</h1><p>Campeones desde el inicio de esta partida</p></div>${sel('histc', ui.histC, keys)}</div>
-      <div class="grid2"><div class="card"><h3>${esc((keys.find(k => k[0] === ui.histC) || [0, ui.histC])[1])}</h3><table><thead><tr><th>Temporada</th><th>Campeón</th><th>Subcampeón</th><th class="hide-s">Máximo goleador</th></tr></thead><tbody>${list.map(h => { const sc = (st.history.scorers[ui.histC] || []).find(x => x.s === h.s); return `<tr><td>${SL(h.s)}</td><td>${tfull(h.w)}</td><td>${tfull(h.l)}</td><td class="hide-s">${sc ? plink(PX(sc.id)) + ' <span class="small mute">' + sc.g + ' goles · ' + esc(N.tshort(st, sc.tid)) + '</span>' : '<span class="mute">—</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mute">Aún no se ha disputado.</td></tr>'}</tbody></table></div>
+      <div class="grid2"><div class="card"><h3>${esc((keys.find(k => k[0] === ui.histC) || [0, ui.histC])[1])}</h3><table><thead><tr><th>Temporada</th><th>Campeón</th><th>Subcampeón</th><th class="hide-s">Máximo goleador</th></tr></thead><tbody>${list.map(h => { const sc = (st.history.scorers[ui.histC] || []).find(x => x.s === h.s); return `<tr><td>${h.s < st.season && /^([LC]-|U)/.test(ui.histC) ? `<a href="#" class="tl" data-a="topast" data-c="${ui.histC}" data-y="${h.s}" title="Ver esa temporada">${SL(h.s)}</a>` : SL(h.s)}</td><td>${tfull(h.w)}</td><td>${tfull(h.l)}</td><td class="hide-s">${sc ? plink(PX(sc.id)) + ' <span class="small mute">' + sc.g + ' goles · ' + esc(N.tshort(st, sc.tid)) + '</span>' : '<span class="mute">—</span>'}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mute">Aún no se ha disputado.</td></tr>'}</tbody></table></div>
       <div class="card"><h3>Premios individuales</h3><table><thead><tr><th>Temp.</th><th>Mejor jugador</th><th>Bota de Oro</th></tr></thead><tbody>${st.history.awards.map(a => `<tr><td>${SL(a.s)}</td><td>${a.best ? plink(PX(a.best.id)) + ' <span class="small mute">' + esc(N.tname(st, a.best.tid)) + '</span>' : '—'}</td><td>${a.top ? plink(PX(a.top.id)) + ' (' + a.top.g + ' goles) <span class="small mute">' + esc(N.tname(st, a.top.tid)) + '</span>' : '—'}</td></tr>`).join('') || '<tr><td colspan="3" class="mute">Al final de la primera temporada.</td></tr>'}</tbody></table></div></div>`;
   };
   VIEWS.save = () => {
@@ -971,6 +989,10 @@
     schedt: el => { ui.schedT = el.dataset.t; render(); },
     lgd: el => { ui.lgD = +el.dataset.d; ui.lgMd = null; render(); },
     lgmd: el => { ui.lgMd = +el.dataset.m; render(); },
+    topast: el => {
+      const c = el.dataset.c; ui.hy = +el.dataset.y; if (ui.hy >= st.season) ui.hy = null;
+      if (c[0] === 'L') { ui.lgC = c.slice(2, 5); ui.lgD = +c.slice(-1); ui.lgMd = null; go('league'); } else if (c[0] === 'C') { ui.cupC = c.slice(2); go('cups'); } else { ui.euro = c; go('europe'); }
+    },
     toleague: el => { ui.lgC = el.dataset.c; ui.lgD = +el.dataset.d; ui.lgMd = null; go('league'); },
     euro: el => { ui.euro = el.dataset.e; render(); },
     'bid-yes': el => {
@@ -1018,7 +1040,7 @@
   };
 
   // ---------- eventos del DOM ----------
-  const CHANGE = new Set(['newc', 'newnat', 'newname', 'impsave', 'impreal', 'impclubs', 'form', 'autoxi', 'xislot', 'tac', 'ltac', 'subout', 'subin', 'autosub', 'lgc', 'lgmdsel', 'cupc', 'statc', 'ncomp', 'nconf', 'sf', 'sfn', 'sfree', 'clubc', 'clubsel', 'natsel', 'histc', 'bidfee', 'negw', 'negy', 'natmanual']);
+  const CHANGE = new Set(['hy', 'newc', 'newnat', 'newname', 'impsave', 'impreal', 'impclubs', 'form', 'autoxi', 'xislot', 'tac', 'ltac', 'subout', 'subin', 'autosub', 'lgc', 'lgmdsel', 'cupc', 'statc', 'ncomp', 'nconf', 'sf', 'sfn', 'sfree', 'clubc', 'clubsel', 'natsel', 'histc', 'bidfee', 'negw', 'negy', 'natmanual']);
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-a]');
     if (!el) { if (e.target.id === 'modal') closeModal(); return; }
@@ -1072,6 +1094,7 @@
       case 'subin': ui.subIn = v; return;
       case 'autosub': live.game.autoUser = el.checked; return;
       case 'lgc': ui.lgC = v; ui.lgMd = null; return render();
+      case 'hy': ui.hy = v === '' ? null : +v; ui.lgMd = null; return render();
       case 'lgmdsel': ui.lgMd = +v; return render();
       case 'cupc': ui.cupC = v; return render();
       case 'statc': ui.statC = v; return render();

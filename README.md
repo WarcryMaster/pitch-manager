@@ -23,6 +23,7 @@ Luego entra en http://127.0.0.1:5179. Las partidas se guardan solas en el navega
   - Eurocopa, Copa América, Copa África, Copa de Asia, Copa Oro y Copa de Oceanía, con sus fases de clasificación.
   - Liga de Naciones y amistosos.
   - Ranking FIFA calculado con un sistema Elo.
+- **Historial:** clasificaciones, resultados, eliminatorias y goleadores de todas las temporadas jugadas, con un selector de temporada en Competiciones y Torneos.
 - **Gestión:** alineación y tácticas (también durante el partido), cambios, fichajes y negociación de contratos, ofertas de la IA, finanzas, objetivos de la junta y destitución, cantera, progresión y retirada de jugadores, palmarés y premios.
 
 ## Equipos reales o inventados
@@ -85,6 +86,7 @@ Las constantes del motor (`N.ENGK`) están ajustadas a las medias del fútbol re
 | `js/narr.js` | Narración: convierte en frases las acciones del motor |
 | `js/pool.js`, `js/worker.js` | Reparto de los partidos entre los núcleos del procesador |
 | `js/season.js` | Avance diario, finanzas, mercado, junta y final de temporada |
+| `js/history.js` | Archivo de temporadas pasadas |
 | `js/realclubs.js` | Clubes reales por país y división |
 | `js/real/*.js` | Base de jugadores reales |
 | `js/import.js` | Equipos reales e importación de jugadores y clubes |

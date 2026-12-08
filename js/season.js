@@ -270,6 +270,7 @@
     const Y = st.season;
     // procesa los eventos pendientes de la temporada (finales que caen el último día)
     while (st.events.length && st.events[0].y <= Y) { const e = st.events.shift(); if (N.EV[e.k]) N.EV[e.k](st, e.a); }
+    N.archiveSeason(st);
     // ascensos y descensos
     const moves = [];
     for (const ctry of st.countries) {
